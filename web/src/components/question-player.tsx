@@ -168,6 +168,12 @@ export function QuestionPlayer({
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [revisionAsked, setRevisionAsked] = useState(false);
   const [finished, setFinished] = useState(false);
+  /**
+   * True once the submit POST has SETTLED well (56c). `finished` is not enough:
+   * it goes true the moment Finish is tapped, while the POST is still in
+   * flight, and the result read would then race it.
+   */
+  const [submitLanded, setSubmitLanded] = useState(false);
   /** The server's breakdown of this sitting, once it has arrived (56b). */
   const [result, setResult] = useState<AttemptResult | null>(null);
   // Starts optimistic, so the server-rendered markup and the first client
@@ -222,6 +228,14 @@ export function QuestionPlayer({
    * The result page (ticket 56b). The same shape exam mode uses, because it is
    * the same reader and the same panel.
    *
+   * IT WAITS FOR THE SUBMIT (ticket 56c). The gate is `submitLanded`, not
+   * `finished`: the reader gives back null for a sitting with no
+   * `submitted_at` (`src/lib/attempts/result.ts`), so a read that starts
+   * beside the POST wins the race about half the time and gets nothing. With
+   * the latch already set, nothing retries and the student is left with the
+   * old one-line score. `exam-player.tsx` has always awaited its submit first;
+   * this is the same order.
+   *
    * ASKED ONCE, and the ref is why: a null answer means "nothing to show", and
    * without the latch the effect would ask again on every render for ever.
    * The cleanup CLEARS the latch, so React's StrictMode remount in development
@@ -229,7 +243,7 @@ export function QuestionPlayer({
    */
   const askedResult = useRef(false);
   useEffect(() => {
-    if (!finished || !readResult || askedResult.current) return;
+    if (!submitLanded || !readResult || askedResult.current) return;
     askedResult.current = true;
 
     let alive = true;
@@ -240,7 +254,7 @@ export function QuestionPlayer({
       alive = false;
       askedResult.current = false;
     };
-  }, [attemptId, finished, readResult]);
+  }, [attemptId, readResult, submitLanded]);
 
   if (total === 0 || !question) {
     return <EmptyState Icon={ListChecks} text={plain('player.none', mode)} />;
@@ -309,10 +323,18 @@ export function QuestionPlayer({
     // never disagree.
     const score = scoreAnswers(answers, marking);
     setFinished(true);
-    void Promise.resolve(onFinish?.(score)).catch(() => {
-      // The score is on screen either way. A failed submit is retried by the
-      // student reopening the paper, not by a crash here.
-    });
+    // ONE AT A TIME (56c): the POST first, the result read after it settles.
+    // A page that passes no `onFinish` has nothing to wait for, so
+    // `Promise.resolve(undefined)` opens the gate on the next microtask.
+    void Promise.resolve(onFinish?.(score))
+      .then(() => {
+        setSubmitLanded(true);
+      })
+      .catch(() => {
+        // The score is on screen either way. A failed submit is retried by the
+        // student reopening the paper, not by a crash here. The gate stays
+        // shut: there is no closed sitting on the server to read.
+      });
   }
 
   return (

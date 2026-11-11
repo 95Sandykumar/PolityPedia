@@ -21,7 +21,7 @@
  * key here (web/CLAUDE.md).
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { act, StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { QuestionPlayer } from '../question-player';
 import type { AnswerQueue, AnswerUpsert, AttemptResult } from '@/lib/attempts/types';
@@ -253,5 +253,98 @@ describe('QuestionPlayer, the result page', () => {
       expect(screen.getByTestId('attempt-result')).toBeInTheDocument();
     });
     expect(screen.getByTestId('attempt-result-score')).toHaveTextContent('2 / 3');
+  });
+});
+
+/**
+ * The race ticket 56c closes.
+ *
+ * `finish()` used to start the submit POST and the result read at the same
+ * moment. The server read returns null for a sitting with no `submitted_at`
+ * (`src/lib/attempts/result.ts`), so whenever the read won the race the
+ * student kept the old one-line score for ever: the latch was set and nothing
+ * retried. Exam mode never had the bug because it awaits its submit first.
+ *
+ * Both tests below drive the two orders on purpose, with a submit that lands
+ * late and a reader that answers exactly as the server would.
+ */
+describe('QuestionPlayer, the result read and the submit', () => {
+  it('reads the result only after the submit has landed', async () => {
+    // A submit this test holds open, and the real server rule beside it: no
+    // `submitted_at`, no result.
+    const submit = { land: () => {}, landed: false };
+    const onFinish = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          submit.land = () => {
+            submit.landed = true;
+            resolve();
+          };
+        }),
+    );
+    const readResult = vi.fn(async () => (submit.landed ? serverResult() : null));
+
+    render(
+      <QuestionPlayer
+        questions={PAPER}
+        attemptId={ATTEMPT}
+        queue={fakeQueue()}
+        marking={PLAIN}
+        readResult={readResult}
+        onFinish={onFinish}
+      />,
+    );
+
+    playAndFinish();
+
+    // The POST is in flight. NOTHING may be read yet, or the answer is null.
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+    expect(readResult).not.toHaveBeenCalled();
+    expect(screen.getByTestId('player-score')).toHaveTextContent('1 / 3');
+
+    // The POST lands. Now the read is allowed to run, and it finds the row.
+    await act(async () => {
+      submit.land();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('attempt-result')).toBeInTheDocument();
+    });
+    expect(readResult).toHaveBeenCalledTimes(1);
+    expect(readResult).toHaveBeenCalledWith(ATTEMPT);
+    expect(screen.getByTestId('attempt-result-score')).toHaveTextContent('2 / 3');
+    // One mark on screen, never two.
+    expect(screen.queryByTestId('player-score')).toBeNull();
+  });
+
+  it('keeps the one-line score and reads nothing when the submit fails', async () => {
+    const onFinish = vi.fn(async () => {
+      throw new Error('the network went away');
+    });
+    const readResult = vi.fn(async () => serverResult());
+
+    render(
+      <QuestionPlayer
+        questions={PAPER}
+        attemptId={ATTEMPT}
+        queue={fakeQueue()}
+        marking={PLAIN}
+        readResult={readResult}
+        onFinish={onFinish}
+      />,
+    );
+
+    playAndFinish();
+
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+    // Let every pending microtask run, so a player that reads too early has
+    // had its chance to do it.
+    await act(async () => {});
+
+    // There is no submitted sitting to read, so the read never happens and the
+    // student keeps the score this component counted.
+    expect(readResult).not.toHaveBeenCalled();
+    expect(screen.getByTestId('player-score')).toHaveTextContent('1 / 3');
+    expect(screen.queryByTestId('attempt-result')).toBeNull();
   });
 });
