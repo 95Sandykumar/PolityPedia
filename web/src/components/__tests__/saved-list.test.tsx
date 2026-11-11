@@ -24,8 +24,10 @@ function item(values: Partial<SavedItem> & { questionId: string }): SavedItem {
     createdAt: '2026-11-05T10:00:00.000Z',
     teacherId: TEACHER,
     paperId: PAPER,
+    testId: null,
     number: 1,
     stem: 'Which house is the Council of States?',
+    options: ['Lok Sabha', 'Rajya Sabha', 'Both houses', 'Neither house'],
     ...values,
   };
 }
@@ -81,13 +83,15 @@ describe('SavedList: both tags', () => {
     expect(within(rows()[1]).getByText(dictionary.en['saved.marked'])).toBeInTheDocument();
   });
 
-  it('opens the question in the player', () => {
+  // Issue 72-saved-cards-show-answers changed where this goes. It used to be
+  // `/play`, which CREATES or resumes a sitting, so looking at one saved
+  // question started a sitting of the whole paper (ticket 57c, persona-1 gap
+  // 5). It is the read-only review now, at that question.
+  it('opens the question in its review, at that question', () => {
     setup([WRONG]);
 
-    const link = screen.getByRole('link', {
-      name: new RegExp(dictionary.en['player.title'], 'i'),
-    });
-    expect(link).toHaveAttribute('href', `/t/${TEACHER}/papers/${PAPER}/play`);
+    const link = screen.getByTestId('saved-open');
+    expect(link).toHaveAttribute('href', `/t/${TEACHER}/papers/${PAPER}/review#q7`);
   });
 
   it('says so when nothing is saved yet', () => {

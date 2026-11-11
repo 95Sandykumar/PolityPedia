@@ -25,8 +25,10 @@ function item(values: Partial<SavedItem> & { questionId: string }): SavedItem {
     createdAt: '2026-11-05T10:00:00.000Z',
     teacherId: TEACHER,
     paperId: PAPER,
+    testId: null,
     number: 1,
     stem: 'Which house is the Council of States?',
+    options: ['Lok Sabha', 'Rajya Sabha', 'Both houses', 'Neither house'],
     ...values,
   };
 }

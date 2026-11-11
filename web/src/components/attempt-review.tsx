@@ -96,8 +96,12 @@ function Tile({
 function QuestionCard({ one, mode }: { one: ReviewQuestion; mode: LangMode }) {
   return (
     <li
+      // The anchor a Saved card links to (issue 72-saved-cards-show-answers).
+      // `#q12` on this page lands on question 12 instead of the top of a 100
+      // question paper, and `scroll-mt-16` keeps it clear of the header.
+      id={`q${one.number}`}
       data-testid="attempt-review-question"
-      className={`${CARD} flex flex-col gap-2`}
+      className={`${CARD} flex scroll-mt-16 flex-col gap-2`}
     >
       <p className="text-[17px] leading-[26px] font-medium">
         <span className="tabular-nums">{one.number}.</span> {one.stem}

@@ -35,13 +35,16 @@ const TABLE = '/rest/v1/saved_questions';
  * embedded `questions` row is what lets one request draw the whole tab.
  */
 const COLUMNS =
-  'question_id,tag,created_at,questions(teacher_id,paper_id,number,stem)';
+  'question_id,tag,created_at,' +
+  'questions(teacher_id,paper_id,test_id,number,stem,options)';
 
 interface QuestionPart {
   teacher_id?: unknown;
   paper_id?: unknown;
+  test_id?: unknown;
   number?: unknown;
   stem?: unknown;
+  options?: unknown;
 }
 
 interface SavedRow {
@@ -54,6 +57,27 @@ interface SavedRow {
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+/**
+ * The options as a list of strings (issue 72-saved-cards-show-answers).
+ *
+ * Fails SOFT, unlike the fields above: a row whose options we cannot read is
+ * still a saved question with a stem and a tag, so it stays in the list and
+ * the card simply has no answer to expand to. Realtime and PostgREST can both
+ * hand a `jsonb` column over as its JSON TEXT, so a string is parsed first.
+ */
+function optionList(value: unknown): string[] {
+  let raw = value;
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw) as unknown;
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((one): one is string => typeof one === 'string');
 }
 
 function whole(value: unknown): number | null {
@@ -90,8 +114,10 @@ export function readSavedRow(raw: SavedRow | null | undefined): SavedItem | null
     createdAt: text(raw.created_at),
     teacherId,
     paperId: text(part.paper_id),
+    testId: text(part.test_id),
     number,
     stem,
+    options: optionList(part.options),
   };
 }
 

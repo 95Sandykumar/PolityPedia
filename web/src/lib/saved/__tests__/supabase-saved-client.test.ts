@@ -139,8 +139,12 @@ describe('list', () => {
             questions: {
               teacher_id: TEACHER,
               paper_id: PAPER,
+              test_id: null,
               number: 7,
               stem: 'Which house is the Council of States?',
+              // Readable: 0030 took the privilege on `correct_idx` away, never
+              // on `options` (issue 72-saved-cards-show-answers).
+              options: ['Lok Sabha', 'Rajya Sabha', 'Both houses', 'Neither'],
             },
           },
         ],
@@ -157,10 +161,71 @@ describe('list', () => {
         createdAt: '2026-11-05T10:00:00+00:00',
         teacherId: TEACHER,
         paperId: PAPER,
+        testId: null,
         number: 7,
         stem: 'Which house is the Council of States?',
+        options: ['Lok Sabha', 'Rajya Sabha', 'Both houses', 'Neither'],
       },
     ]);
+  });
+
+  // Issue 72-saved-cards-show-answers: the row is still a saved question
+  // without its options, so it stays in the list and the card simply has no
+  // answer to expand to. The key fields above still fail CLOSED.
+  it('keeps a row whose options are missing, with an empty option list', async () => {
+    const { fn } = fakeFetch([
+      {
+        status: 200,
+        body: [
+          {
+            question_id: QUESTION,
+            tag: 'wrong',
+            created_at: '2026-11-05T10:00:00+00:00',
+            questions: {
+              teacher_id: TEACHER,
+              paper_id: PAPER,
+              number: 7,
+              stem: 'Which house is the Council of States?',
+            },
+          },
+        ],
+      },
+    ]);
+
+    const items = await client(fn).list();
+
+    expect(items).toHaveLength(1);
+    expect(items[0]?.options).toEqual([]);
+    expect(items[0]?.testId).toBeNull();
+  });
+
+  // PostgREST and Realtime can both hand a `jsonb` column over as JSON TEXT.
+  it('reads the options when they arrive as JSON text', async () => {
+    const { fn } = fakeFetch([
+      {
+        status: 200,
+        body: [
+          {
+            question_id: QUESTION,
+            tag: 'marked',
+            created_at: '2026-11-05T10:00:00+00:00',
+            questions: {
+              teacher_id: TEACHER,
+              paper_id: null,
+              test_id: PAPER,
+              number: 2,
+              stem: 'Which list carries police?',
+              options: '["State","Union","Concurrent","None"]',
+            },
+          },
+        ],
+      },
+    ]);
+
+    const items = await client(fn).list();
+
+    expect(items[0]?.options).toEqual(['State', 'Union', 'Concurrent', 'None']);
+    expect(items[0]?.testId).toBe(PAPER);
   });
 
   it('drops a row whose question the student may not read', async () => {

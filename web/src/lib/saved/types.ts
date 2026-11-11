@@ -18,6 +18,9 @@
  * the database is the gate, and this keeps a bad shape out of the REST call.
  */
 
+import { reviewPath } from '@/lib/attempts/types';
+import { mockReviewPath } from '@/lib/set-access/types';
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The two tags of F-E8, in the order the chips are drawn. */
@@ -48,8 +51,89 @@ export interface SavedItem {
   teacherId: string;
   /** Null for a mock-test question (issue 15), which has no paper to open. */
   paperId: string | null;
+  /**
+   * The mock test the question belongs to, or null for a past-paper question.
+   * Exactly one of `paperId` and `testId` is set, the same XOR as
+   * `questions_one_parent_check`. Added by issue 72 so a mock question has
+   * somewhere to open instead of no link at all.
+   */
+  testId: string | null;
   number: number;
   stem: string;
+  /**
+   * The four options as written. A readable column: 0030 took the privilege
+   * on `correct_idx` away, never on `options`, so the card can lay the
+   * options out and still have no idea which one is right (issue 72).
+   */
+  options: readonly string[];
+}
+
+/**
+ * The answer side of the Saved tab (issue 72-saved-cards-show-answers).
+ *
+ * Read on the SERVER through `question_keys()` and `question_explanations()`,
+ * so what arrives here is already everything the student is allowed and
+ * nothing else. A question that is missing from both maps is a question the
+ * student may not read the answer to, and the card says so rather than
+ * guessing.
+ *
+ * Plain objects, not `Map`s, so the whole thing crosses the server to client
+ * boundary as JSON.
+ */
+export interface SavedAnswers {
+  /** question id -> the right option index, 0 to 3. */
+  keys: Readonly<Record<string, number>>;
+  /** question id -> the teacher's prose. */
+  explanations: Readonly<Record<string, string>>;
+  /**
+   * True when the whole read was REFUSED because an exam sitting is open
+   * (F-E5, 0030). Different from an empty read: the card can say why.
+   */
+  locked: boolean;
+}
+
+export const EMPTY_SAVED_ANSWERS: SavedAnswers = {
+  keys: {},
+  explanations: {},
+  locked: false,
+};
+
+/** The right option as text, or null when the student may not read it. */
+export function rightOptionOf(item: SavedItem, answers: SavedAnswers): string | null {
+  const index = answers.keys[item.questionId];
+  if (typeof index !== 'number' || !Number.isInteger(index)) return null;
+  const option = item.options[index];
+  return typeof option === 'string' && option.length > 0 ? option : null;
+}
+
+/** The teacher's prose, or null when there is none or it is not allowed. */
+export function explanationOf(item: SavedItem, answers: SavedAnswers): string | null {
+  const prose = answers.explanations[item.questionId];
+  return typeof prose === 'string' && prose.length > 0 ? prose : null;
+}
+
+/**
+ * Where "Open" goes, or null when there is nowhere right to go
+ * (issue 72, definition of done 3).
+ *
+ * REVIEW, NEVER PLAY. The old link was `playerPath()`, which is the START
+ * route: opening it creates or resumes an `attempts` row, so a student who
+ * only wanted to look at one saved question began a sitting of the whole
+ * paper. That is persona-1 gap 5 all over again (ticket 57c), so this points
+ * at the read-only review and nothing is left behind.
+ *
+ * AT THAT QUESTION. The review draws every question with `id="q<number>"`, so
+ * the fragment lands on the saved one instead of the top of a 100 question
+ * paper.
+ *
+ * NULL IS A REAL ANSWER. A row with neither parent cannot be opened anywhere,
+ * and the card drops the link rather than offering a dead one.
+ */
+export function savedOpenPath(item: SavedItem): string | null {
+  const anchor = `#q${item.number}`;
+  if (item.paperId !== null) return reviewPath(item.teacherId, item.paperId) + anchor;
+  if (item.testId !== null) return mockReviewPath(item.teacherId, item.testId) + anchor;
+  return null;
 }
 
 /** One save or un-save, on its way from the browser to the server. */

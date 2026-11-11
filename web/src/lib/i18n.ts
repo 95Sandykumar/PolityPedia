@@ -346,6 +346,14 @@ export const dictionary = {
     'saved.remove': 'Remove',
     'saved.failed': 'Could not remove. Try again.',
     'saved.notConfigured': 'Saved is not set up yet',
+    // Issue 72-saved-cards-show-answers: the card opens to the right answer
+    // and the teacher's prose, Remove went quiet, and Open goes to the review.
+    'saved.showAnswer': 'Show answer',
+    'saved.hideAnswer': 'Hide answer',
+    'saved.noAnswer': 'The answer is not open for this question yet.',
+    'saved.open': 'Open',
+    'saved.removed': 'Removed.',
+    'saved.undo': 'Undo',
     // Videos: YouTube links, thumbnail and title, Show / No show
     // (issue 08-videos-tile, V6, PRD F-C1 and F-C2).
     'videos.title': 'Videos',
@@ -1091,6 +1099,12 @@ export const dictionary = {
     'saved.remove': 'हटाएँ',
     'saved.failed': 'हटा नहीं सके। फिर कोशिश करें।',
     'saved.notConfigured': 'सेव अभी सेट नहीं है',
+    'saved.showAnswer': 'उत्तर दिखाएँ',
+    'saved.hideAnswer': 'उत्तर छिपाएँ',
+    'saved.noAnswer': 'इस प्रश्न का उत्तर अभी खुला नहीं है।',
+    'saved.open': 'खोलें',
+    'saved.removed': 'हटा दिया।',
+    'saved.undo': 'वापस लाएँ',
     'videos.title': 'वीडियो',
     'videos.link': 'YouTube लिंक',
     'videos.hint': 'YouTube लिंक पेस्ट करें। हम थंबनेल और नाम दिखाते हैं।',

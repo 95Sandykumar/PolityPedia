@@ -20,6 +20,8 @@ import { PageHeader } from '@/components/student-ui';
 import { SavedList } from '@/components/saved-list';
 import { readStudentContext } from '@/lib/follows/student-page';
 import { readSavedQuestionsResult } from '@/lib/saved/student-page';
+import { readSavedAnswers } from '@/lib/saved/answers';
+import { EMPTY_SAVED_ANSWERS } from '@/lib/saved/types';
 import { plain } from '@/lib/i18n';
 
 export default async function SavedPage() {
@@ -31,6 +33,13 @@ export default async function SavedPage() {
     : ({ ok: true, data: [] } as const);
   const items = read.ok ? read.data : [];
 
+  // The ANSWER read, and a SECOND read on purpose (issue
+  // 72-saved-cards-show-answers). The key and the teacher's prose live behind
+  // `question_keys()` and `question_explanations()`, because 0030 and 0037
+  // revoked the column privileges, so they cannot ride along with the list
+  // above. It fails soft and separately: a refusal here leaves the list whole.
+  const answers = items.length > 0 ? await readSavedAnswers(session, items) : EMPTY_SAVED_ANSWERS;
+
   return (
     <section className="flex flex-col gap-4">
       <PageHeader titleKey="nav.saved" hintKey="sui.savedHint" mode={mode} />
@@ -38,7 +47,7 @@ export default async function SavedPage() {
       {/* No keys, or nobody signed in: say so rather than draw an empty list
           that looks like "you have saved nothing". */}
       {configured ? (
-        <SavedList items={items} failed={!read.ok} mode={mode} />
+        <SavedList items={items} answers={answers} failed={!read.ok} mode={mode} />
       ) : (
         <p role="status" className="text-muted-foreground">
           {plain('saved.notConfigured', mode)}

@@ -28,8 +28,10 @@ const ITEMS: SavedItem[] = [
     createdAt: '2026-01-01T00:00:00Z',
     teacherId: TEACHER,
     paperId: null,
+    testId: null,
     number: 7,
     stem: 'Who presides over the Rajya Sabha?',
+    options: ['The Speaker', 'The Vice President', 'The President', 'The PM'],
   },
 ];
 
