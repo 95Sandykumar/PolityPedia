@@ -170,9 +170,11 @@ describe('a 100% coupon', () => {
     fireEvent.change(coupon(), { target: { value: 'FREE100' } });
     fireEvent.click(unlock());
 
+    // No reload any more (issue 60-after-pay-screen): the server wrote
+    // `set_access` before it answered, so the rows open here and now.
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Unlocked with your coupon. Reload to start.',
+        'Unlocked with your coupon. Your tests are open.',
       ),
     );
     // THE assertion: Razorpay was never opened, so checkout.js never loaded.
@@ -235,7 +237,7 @@ describe('Hindi', () => {
     fireEvent.click(screen.getByRole('button', { name: 'खोलें ₹399' }));
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        'कूपन से खुल गया। शुरू करने के लिए पेज रीलोड करें।',
+        'कूपन से खुल गया। आपके टेस्ट खुल गए।',
       ),
     );
   });

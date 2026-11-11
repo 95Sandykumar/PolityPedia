@@ -270,6 +270,14 @@ export function priceLabels(set: MockSetRow, mode: LangMode): string[] {
 /** Our own route the admin screen posts a grant to. Holds no key. */
 export const ADMIN_SET_ACCESS_PATH = '/api/admin/set-access';
 
+/**
+ * Our own route the mock list READS one set's access from after a payment
+ * (issue 60-after-pay-screen). GET only, and there is no POST on it: the
+ * "Checking your payment..." banner and its Check again button must never be
+ * able to start a second order, because a second order is a second charge.
+ */
+export const MY_SET_ACCESS_PATH = '/api/me/set-access';
+
 /** Shared by the route handler and the Supabase client. */
 export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_RE.test(value);
@@ -301,4 +309,18 @@ export interface SetAccessClient {
 export interface AdminSetAccessClient {
   grant(input: GrantSetInput): Promise<void>;
   revoke(input: RevokeSetInput): Promise<void>;
+}
+
+/**
+ * The one question the mock list asks after a payment: is this set open for me
+ * yet? (issue 60-after-pay-screen)
+ *
+ * READ ONLY, and deliberately one boolean wide. The answer comes from the
+ * SERVER, which reads `set_access` under the student's own token, and never
+ * from Razorpay's browser callback: a patched `handler` must not be able to
+ * open a set (design constraint A). Throws when the read itself failed, which
+ * the caller must not confuse with "not paid".
+ */
+export interface SetAccessReader {
+  isOpen(setId: string): Promise<boolean>;
 }

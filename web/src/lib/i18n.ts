@@ -478,7 +478,17 @@ export const dictionary = {
     // button is 48 px tall on a 360 px phone and these sit under it.
     'checkout.coupon': 'Coupon code (optional)',
     'checkout.opening': 'Opening payment...',
-    'checkout.unlockedFree': 'Unlocked with your coupon. Reload to start.',
+    // Issue 60-after-pay-screen. The free path no longer asks for a reload:
+    // the server wrote `set_access` before it answered, so the rows open now.
+    'checkout.unlockedFree': 'Unlocked with your coupon. Your tests are open.',
+    // After the Razorpay window closes (issue 60-after-pay-screen). Three
+    // endings, and every one of them names what happened to the money.
+    'checkout.checking': 'Checking your payment...',
+    'checkout.received': 'Payment received. Your tests are open.',
+    'checkout.slow': 'We have your payment request. Access can take a few minutes.',
+    'checkout.checkAgain': 'Check again',
+    'checkout.notCharged': 'Payment did not go through. You were not charged.',
+    'checkout.tryAgain': 'Try again',
     'checkout.badCoupon': 'That coupon is not valid.',
     'checkout.owned': 'You already own this set. Reload the page.',
     // Issue 61-block-second-order: a second tap while Razorpay is confirming.
@@ -1200,7 +1210,13 @@ export const dictionary = {
     // पेमेंट (issue 26-razorpay-order-checkout).
     'checkout.coupon': 'कूपन कोड (ज़रूरी नहीं)',
     'checkout.opening': 'पेमेंट खुल रहा है...',
-    'checkout.unlockedFree': 'कूपन से खुल गया। शुरू करने के लिए पेज रीलोड करें।',
+    'checkout.unlockedFree': 'कूपन से खुल गया। आपके टेस्ट खुल गए।',
+    'checkout.checking': 'आपका पेमेंट जाँचा जा रहा है...',
+    'checkout.received': 'पेमेंट मिल गया। आपके टेस्ट खुल गए।',
+    'checkout.slow': 'आपका पेमेंट अनुरोध हमें मिल गया है। खुलने में कुछ मिनट लग सकते हैं।',
+    'checkout.checkAgain': 'फिर जाँचें',
+    'checkout.notCharged': 'पेमेंट पूरा नहीं हुआ। आपसे पैसे नहीं लिए गए।',
+    'checkout.tryAgain': 'फिर कोशिश करें',
     'checkout.badCoupon': 'यह कूपन सही नहीं है।',
     'checkout.owned': 'यह सेट आपके पास पहले से है। पेज रीलोड करें।',
     'checkout.pending': 'इस सेट का पेमेंट पहले से चल रहा है।',

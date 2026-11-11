@@ -29,16 +29,33 @@
  *    import time. DESIGN.md section 10 caps a student page at 150 KB gzipped,
  *    and a student who never buys must not carry a gateway bundle.
  *
- * Confirming the payment is issue 27's webhook, not this file. That is also
- * why a free unlock asks for a reload instead of flipping the rows open by
- * itself: the server is the only thing allowed to say a set is unlocked.
+ * Confirming the payment is issue 27's webhook, not this file.
+ *
+ * AFTER THE WINDOW CLOSES (issue 60-after-pay-screen). The gateway window shuts
+ * before that webhook has written `set_access`, and it used to shut onto this
+ * same locked list: no word about the money, and a manual reload the only way
+ * in. Now one of three things happens, and the SERVER decides which:
+ *
+ *  * Razorpay says it took the money -> "Checking your payment..." and a
+ *    BOUNDED read of `set_access` (`startAccessPoll`: 10 reads, 3 seconds
+ *    apart, 30 seconds, B6). A live row unlocks the rows here and now; no row
+ *    after 30 seconds gets an honest "this can take a few minutes" and a Check
+ *    again button that only ever READS.
+ *  * The window was closed, or the card was refused -> "You were not charged."
+ *  * A 100% coupon -> the rows open at once, because the server wrote
+ *    `set_access` before it answered `start()`.
+ *
+ * `onPaid` IS STILL NOT THE SALE. It starts a read and nothing else, so a
+ * patched handler opens no set: only `set_access`, read by our own route under
+ * the student's own token, can flip a row open (design constraint A).
  */
 import { BookOpenCheck, Check, ChevronRight, ListChecks, Lock, LockOpen, Timer } from 'lucide-react';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ReadError } from '@/components/read-error';
 import { CARD, EmptyState, Lines } from '@/components/student-ui';
 import { ATTEMPT_MODES, type AttemptMode } from '@/lib/attempts/types';
+import { startAccessPoll, type AccessPollHandle } from '@/lib/purchases/access-poll';
 import {
   createBrowserCheckoutClient,
   openRazorpayCheckout as openRazorpayCheckoutDefault,
@@ -48,6 +65,7 @@ import {
   normaliseCoupon,
   type BrowserCheckoutClient,
 } from '@/lib/purchases/types';
+import { createBrowserSetAccessReader } from '@/lib/set-access/browser-access-reader';
 import {
   MOCK_TOPIC_ALL,
   isTaken,
@@ -57,6 +75,7 @@ import {
   unlockLabels,
   type MockSetRow,
   type MockTopic,
+  type SetAccessReader,
 } from '@/lib/set-access/types';
 import { DEFAULT_MODE, plain, type LangMode, type MessageKey } from '@/lib/i18n';
 
@@ -101,11 +120,46 @@ function defaultCheckout(): BrowserCheckoutClient {
   return sharedCheckout;
 }
 
-/** What Unlock is doing, for the one set whose button was tapped. */
+/** The same, for the read-only access reader (issue 60-after-pay-screen). */
+let sharedReader: SetAccessReader | null = null;
+function defaultReader(): SetAccessReader {
+  sharedReader ??= createBrowserSetAccessReader();
+  return sharedReader;
+}
+
+/**
+ * What Unlock is doing, for the one set whose button was tapped.
+ *
+ * Six of these are one sentence each; only `error` carries its own, because
+ * the route has several refusals and they ask for different things.
+ */
+type UnlockKind =
+  /** The order is being made at our own route. */
+  | 'working'
+  /** Razorpay said paid, and we are reading `set_access` (B6). */
+  | 'checking'
+  /** A live row was read. The rows on screen are open. */
+  | 'received'
+  /** 30 seconds of reads found nothing. Not a failure: a wait. */
+  | 'slow'
+  /** The window closed with no payment, or the card was refused. */
+  | 'notCharged'
+  /** A 100% coupon. The server opened the set before it answered. */
+  | 'free';
+
 type UnlockState =
-  | { setId: string; kind: 'working' }
-  | { setId: string; kind: 'free' }
+  | { setId: string; kind: UnlockKind }
   | { setId: string; kind: 'error'; message: MessageKey };
+
+/** One sentence per state, so the banner has no `if` ladder in the JSX. */
+const UNLOCK_MESSAGE: Record<UnlockKind, MessageKey> = {
+  working: 'checkout.opening',
+  checking: 'checkout.checking',
+  received: 'checkout.received',
+  slow: 'checkout.slow',
+  notCharged: 'checkout.notCharged',
+  free: 'checkout.unlockedFree',
+};
 
 export function MockList({
   sets,
@@ -114,6 +168,7 @@ export function MockList({
   mode = DEFAULT_MODE,
   failed = false,
   checkout,
+  accessReader,
   openCheckout = openRazorpayCheckoutDefault,
 }: {
   sets: readonly MockSetRow[];
@@ -137,6 +192,12 @@ export function MockList({
   mode?: LangMode;
   /** Injected in tests, so no request to our route is ever real. */
   checkout?: BrowserCheckoutClient;
+  /**
+   * Reads `set_access` after a payment (issue 60-after-pay-screen). Injected
+   * in tests. READ ONLY: there is no write on this interface, so the banner it
+   * feeds can never start a second order.
+   */
+  accessReader?: SetAccessReader;
   /** Injected in tests. The default is what loads `checkout.js` on tap. */
   openCheckout?: typeof openRazorpayCheckoutDefault;
 }) {
@@ -147,10 +208,47 @@ export function MockList({
   /** The set whose Unlock button was tapped, so the message sits next to it. */
   const [unlocking, setUnlocking] = useState<UnlockState | null>(null);
   /**
+   * Sets this page has SEEN open since it loaded (issue 60-after-pay-screen).
+   *
+   * The rows arrived from the server with the locks of the moment they were
+   * read. Once our own route has read a live `set_access` row, that snapshot is
+   * out of date and the student is looking at a lock they have paid to be rid
+   * of. This is the only thing allowed to overrule it, and it is only ever
+   * written from a SERVER read, never from a gateway callback.
+   */
+  const [opened, setOpened] = useState<Record<string, true>>({});
+  /**
    * A ref and not the state above, because two taps inside one tick both read
    * the OLD state and would both order. A double order is a double charge.
    */
   const inFlight = useRef(false);
+  /** The one poll in flight, so Check again and an unmount can stop it. */
+  const poll = useRef<AccessPollHandle | null>(null);
+
+  // Leaving the page stops the reads. A timer that outlives the list would
+  // keep hitting our own route from a tab nobody is looking at.
+  useEffect(() => () => poll.current?.stop(), []);
+
+  /**
+   * Read `set_access` until it says the set is open, or until the budget runs
+   * out (B6). `immediate` is the Check again button: one read, now.
+   */
+  function check(set: MockSetRow, immediate: boolean) {
+    poll.current?.stop();
+    setUnlocking({ setId: set.id, kind: 'checking' });
+    poll.current = startAccessPoll({
+      reader: accessReader ?? defaultReader(),
+      setId: set.id,
+      immediate,
+      // Check again is a student saying "look now", not a second 30 seconds.
+      ...(immediate ? { maxReads: 1 } : {}),
+      onOpen: () => {
+        setOpened((was) => ({ ...was, [set.id]: true }));
+        setUnlocking({ setId: set.id, kind: 'received' });
+      },
+      onWaiting: () => setUnlocking({ setId: set.id, kind: 'slow' }),
+    });
+  }
 
   async function unlock(set: MockSetRow) {
     if (inFlight.current) return;
@@ -167,16 +265,35 @@ export function MockList({
 
       if (start.free) {
         // A4. The server has already written `purchases` paid and
-        // `set_access`, so the set IS open and the rows on screen are now
-        // stale. Asking for a reload is honest and keeps the gate server-side.
+        // `set_access`, so the set IS open: no gateway, no poll and no reload.
+        setOpened((was) => ({ ...was, [set.id]: true }));
         setUnlocking({ setId: set.id, kind: 'free' });
         return;
       }
 
-      await openCheckout({ order: start, description: set.title });
-      // The modal is up. Whatever happens inside it, issue 27's webhook is
-      // what grants the set, so there is nothing left for this file to say.
-      setUnlocking(null);
+      /**
+       * True once Razorpay's handler has fired, so a dismiss that follows a
+       * SUCCESSFUL payment cannot overwrite the check with "you were not
+       * charged". The money may already be ours by then, and that sentence
+       * would be the worst thing on the screen.
+       */
+      let paid = false;
+
+      await openCheckout({
+        order: start,
+        description: set.title,
+        // A HINT that the money moved, and the only thing it is allowed to do
+        // is start a read. The webhook plus `set_access` are the sale.
+        onPaid: () => {
+          paid = true;
+          check(set, false);
+        },
+        onDismiss: () => {
+          if (paid) return;
+          setUnlocking({ setId: set.id, kind: 'notCharged' });
+        },
+      });
+      // The window is up. One of the two callbacks above says what happened.
     } catch (error) {
       const code = (error as { code?: unknown })?.code;
       const message = typeof code === 'string' ? CHECKOUT_MESSAGE[code] : undefined;
@@ -249,6 +366,14 @@ export function MockList({
       {sets.map((set) => {
         const taken = set.tests.filter((test) => isTaken(test)).length;
         const total = set.tests.length;
+        /**
+         * The set the SERVER sent, plus anything a server read has told us
+         * since (issue 60-after-pay-screen). `opened` only ever comes from
+         * `/api/me/set-access`, so this is still the server's answer and not
+         * the browser's opinion.
+         */
+        const unlocked = set.unlocked || opened[set.id] === true;
+        const status = unlocking?.setId === set.id ? unlocking : null;
         return (
           <section key={set.id} className={`${CARD} flex flex-col gap-3 p-4`}>
             <div className="flex items-start justify-between gap-3">
@@ -256,13 +381,13 @@ export function MockList({
               {/* Price or "Unlocked", never both. Prices are tabular. */}
               <span
                 className={`${BADGE} shrink-0 tabular-nums ${
-                  set.unlocked
+                  unlocked
                     ? 'border-correct-icon bg-correct-soft text-correct'
                     : 'border-primary bg-primary/10 text-primary'
                 }`}
               >
-                {set.unlocked ? <LockOpen aria-hidden="true" className="size-4" /> : null}
-                {priceLabels(set, mode).join(' / ')}
+                {unlocked ? <LockOpen aria-hidden="true" className="size-4" /> : null}
+                {priceLabels({ ...set, unlocked }, mode).join(' / ')}
               </span>
             </div>
 
@@ -289,105 +414,111 @@ export function MockList({
               </p>
             ) : (
               <ul className="flex flex-col gap-2">
-                {set.tests.map((test, rowIndex) => (
-                  <li
-                    key={test.id}
-                    className="flex items-center gap-3 rounded-[10px] border border-border bg-background p-3"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-sm font-bold tabular-nums text-muted-foreground ring-1 ring-border"
+                {set.tests.map((test, rowIndex) => {
+                  // A row the server drew locked is OPEN once a server read has
+                  // unlocked its set (issue 60-after-pay-screen). The player is
+                  // still gated by `0016_set_access.sql`, which is the gate.
+                  const open = test.open || unlocked;
+                  return (
+                    <li
+                      key={test.id}
+                      className="flex items-center gap-3 rounded-[10px] border border-border bg-background p-3"
                     >
-                      {rowIndex + 1}
-                    </span>
-
-                    <div className="flex min-w-0 grow flex-col gap-1">
-                      <span className="text-base leading-6 font-medium">{test.title}</span>
-                      <span className="flex flex-wrap items-center gap-2">
-                        {/* Locked: the lock is not colour alone, it has a name a
-                            screen reader reads out. */}
-                        {test.open ? null : (
-                          <>
-                            <Lock
-                              aria-label={plain('mockList.locked', mode)}
-                              role="img"
-                              className="size-5 text-muted-foreground"
-                            />
-                            <span aria-hidden="true" className="text-sm leading-5 text-muted-foreground">
-                              {plain('mockList.locked', mode)}
-                            </span>
-                          </>
-                        )}
-                        {test.isFreeSample ? (
-                          <span className={`${BADGE} border-primary text-primary`}>
-                            {plain('mocks.freeSample', mode)}
-                          </span>
-                        ) : null}
-                        {isTaken(test) ? (
-                          <>
-                            <Check
-                              aria-label={plain('mockList.taken', mode)}
-                              role="img"
-                              className="size-5 text-correct"
-                            />
-                            <span
-                              aria-label={`${plain('mockList.score', mode)}: ${test.score}`}
-                              className="inline-flex items-baseline gap-1 text-sm leading-5 text-muted-foreground"
-                            >
-                              <span aria-hidden="true">{plain('mockList.score', mode)}</span>
-                              <span className="text-base leading-6 font-bold tabular-nums text-foreground">
-                                {test.score}
-                              </span>
-                            </span>
-                          </>
-                        ) : null}
-                      </span>
-                    </div>
-
-                    {/* An open test gets exactly one button: Review once it has
-                        been taken, Attempt before that. A locked test gets none:
-                        the set has ONE Unlock button, under the list.
-
-                        THE TWO BUTTONS GO TO DIFFERENT ROUTES (ticket 57c).
-                        Attempt opens `play`, the start route, in the mode and
-                        the topic chosen above. Review opens `review`, which
-                        writes nothing: persona-1 gap 5 was that Review went to
-                        `play` too, so looking at a finished test opened a blank
-                        new sitting. Retake on the review page is now the only
-                        way from a review to a new sitting. */}
-                    {test.open ? (
-                      <Link
-                        href={
-                          isTaken(test)
-                            ? mockReviewPath(teacherId, test.id)
-                            : mockPlayerPath(teacherId, test.id, {
-                                mode: attemptMode,
-                                topicId,
-                              })
-                        }
-                        prefetch={false}
-                        aria-label={`${test.title}: ${plain(
-                          isTaken(test) ? 'mockList.review' : 'mockList.attempt',
-                          mode,
-                        )}`}
-                        className={isTaken(test) ? ACTION : ACTION_PRIMARY}
+                      <span
+                        aria-hidden="true"
+                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-sm font-bold tabular-nums text-muted-foreground ring-1 ring-border"
                       >
-                        <span className="flex flex-col items-center">
-                          <Lines
-                            keyName={isTaken(test) ? 'mockList.review' : 'mockList.attempt'}
-                            mode={mode}
-                          />
+                        {rowIndex + 1}
+                      </span>
+
+                      <div className="flex min-w-0 grow flex-col gap-1">
+                        <span className="text-base leading-6 font-medium">{test.title}</span>
+                        <span className="flex flex-wrap items-center gap-2">
+                          {/* Locked: the lock is not colour alone, it has a name a
+                              screen reader reads out. */}
+                          {open ? null : (
+                            <>
+                              <Lock
+                                aria-label={plain('mockList.locked', mode)}
+                                role="img"
+                                className="size-5 text-muted-foreground"
+                              />
+                              <span aria-hidden="true" className="text-sm leading-5 text-muted-foreground">
+                                {plain('mockList.locked', mode)}
+                              </span>
+                            </>
+                          )}
+                          {test.isFreeSample ? (
+                            <span className={`${BADGE} border-primary text-primary`}>
+                              {plain('mocks.freeSample', mode)}
+                            </span>
+                          ) : null}
+                          {isTaken(test) ? (
+                            <>
+                              <Check
+                                aria-label={plain('mockList.taken', mode)}
+                                role="img"
+                                className="size-5 text-correct"
+                              />
+                              <span
+                                aria-label={`${plain('mockList.score', mode)}: ${test.score}`}
+                                className="inline-flex items-baseline gap-1 text-sm leading-5 text-muted-foreground"
+                              >
+                                <span aria-hidden="true">{plain('mockList.score', mode)}</span>
+                                <span className="text-base leading-6 font-bold tabular-nums text-foreground">
+                                  {test.score}
+                                </span>
+                              </span>
+                            </>
+                          ) : null}
                         </span>
-                        <ChevronRight aria-hidden="true" className="size-4" strokeWidth={2.5} />
-                      </Link>
-                    ) : null}
-                  </li>
-                ))}
+                      </div>
+
+                      {/* An open test gets exactly one button: Review once it has
+                          been taken, Attempt before that. A locked test gets none:
+                          the set has ONE Unlock button, under the list.
+
+                          THE TWO BUTTONS GO TO DIFFERENT ROUTES (ticket 57c).
+                          Attempt opens `play`, the start route, in the mode and
+                          the topic chosen above. Review opens `review`, which
+                          writes nothing: persona-1 gap 5 was that Review went to
+                          `play` too, so looking at a finished test opened a blank
+                          new sitting. Retake on the review page is now the only
+                          way from a review to a new sitting. */}
+                      {open ? (
+                        <Link
+                          href={
+                            isTaken(test)
+                              ? mockReviewPath(teacherId, test.id)
+                              : mockPlayerPath(teacherId, test.id, {
+                                  mode: attemptMode,
+                                  topicId,
+                                })
+                          }
+                          prefetch={false}
+                          aria-label={`${test.title}: ${plain(
+                            isTaken(test) ? 'mockList.review' : 'mockList.attempt',
+                            mode,
+                          )}`}
+                          className={isTaken(test) ? ACTION : ACTION_PRIMARY}
+                        >
+                          <span className="flex flex-col items-center">
+                            <Lines
+                              keyName={isTaken(test) ? 'mockList.review' : 'mockList.attempt'}
+                              mode={mode}
+                            />
+                          </span>
+                          <ChevronRight aria-hidden="true" className="size-4" strokeWidth={2.5} />
+                        </Link>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             )}
 
             {/* One button for the whole set, not one per row (DESIGN.md). */}
-            {set.unlocked ? null : (
+            {unlocked ? null : (
               <div className="flex flex-col gap-3 rounded-[10px] border border-primary/30 bg-primary/5 p-3">
                 <p className="flex items-start gap-2 text-sm leading-5">
                   <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -413,9 +544,10 @@ export function MockList({
                 <button
                   type="button"
                   onClick={() => void unlock(set)}
-                  // Disabled only while THIS set's order is being made, so the
-                  // other sets on the page stay tappable.
-                  disabled={unlocking?.setId === set.id && unlocking.kind === 'working'}
+                  // Disabled only while THIS set's order is being made or
+                  // its payment is being checked, so the other sets on the
+                  // page stay tappable and this one cannot be ordered twice.
+                  disabled={status?.kind === 'working' || status?.kind === 'checking'}
                   aria-label={unlockLabels(set.priceInr, mode).join(' / ')}
                   className={`${UNLOCK} tabular-nums disabled:opacity-60`}
                 >
@@ -427,28 +559,61 @@ export function MockList({
                     ))}
                   </span>
                 </button>
-                {unlocking?.setId === set.id ? (
-                  <p
-                    role="status"
-                    aria-live="polite"
-                    className={
-                      unlocking.kind === 'error'
-                        ? 'text-sm text-wrong'
-                        : 'text-sm text-muted-foreground'
-                    }
-                  >
-                    {plain(
-                      unlocking.kind === 'working'
-                        ? 'checkout.opening'
-                        : unlocking.kind === 'free'
-                          ? 'checkout.unlockedFree'
-                          : unlocking.message,
-                      mode,
-                    )}
-                  </p>
-                ) : null}
               </div>
             )}
+
+            {/* The one banner for this set, and it sits OUTSIDE the unlock
+                panel above (issue 60-after-pay-screen): the panel goes away
+                the moment the set opens, and "Payment received." has to stay
+                on screen when it does.
+
+                `aria-live="polite"` because the sentence changes under the
+                student while they read it: Opening -> Checking -> Received.
+                A payment they cannot see the state of is the whole gap. */}
+            {status ? (
+              <div className="flex flex-col gap-3">
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className={
+                    status.kind === 'error' || status.kind === 'notCharged'
+                      ? 'text-sm leading-5 text-wrong'
+                      : status.kind === 'received' || status.kind === 'free'
+                        ? 'text-sm leading-5 font-medium text-correct'
+                        : 'text-sm leading-5 text-muted-foreground'
+                  }
+                >
+                  {plain(
+                    status.kind === 'error' ? status.message : UNLOCK_MESSAGE[status.kind],
+                    mode,
+                  )}
+                </p>
+
+                {/* READS, and only reads. `check()` goes to
+                    `/api/me/set-access`, which has no POST on it, so this
+                    button can never become a second charge. */}
+                {status.kind === 'slow' ? (
+                  <button type="button" onClick={() => check(set, true)} className={ACTION}>
+                    <span className="flex flex-col items-center">
+                      <Lines keyName="checkout.checkAgain" mode={mode} />
+                    </span>
+                  </button>
+                ) : null}
+
+                {/* Nothing was taken, so a fresh checkout is the right offer. */}
+                {status.kind === 'notCharged' ? (
+                  <button
+                    type="button"
+                    onClick={() => void unlock(set)}
+                    className={ACTION_PRIMARY}
+                  >
+                    <span className="flex flex-col items-center">
+                      <Lines keyName="checkout.tryAgain" mode={mode} />
+                    </span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </section>
         );
       })}
