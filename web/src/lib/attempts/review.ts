@@ -40,6 +40,7 @@
  */
 import { MAX_QUESTIONS_PER_PAPER } from '@/lib/questions/types';
 import { readSupabaseEnv } from '@/lib/auth/env';
+import { readWithProbe, type ReadResult } from '@/lib/read-result';
 import {
   closedOnTheClock,
   createSupabaseResultSource,
@@ -177,6 +178,9 @@ export async function readAttemptReview(
   return {
     attemptId: attempt.id,
     mode: attempt.mode,
+    // Straight off the row (0013 `attempts.topic_id`), nothing derived. Retake
+    // needs the paper they SAT, which is this topic and not the whole test.
+    topicId: attempt.topicId,
     // The stored number, repeated (0031). A closed sitting always has one:
     // `score_attempt()` writes `submitted_at` and `score` in one UPDATE.
     score: attempt.score ?? 0,
@@ -330,4 +334,61 @@ export function createSupabaseReviewSource(
       return out;
     },
   };
+}
+
+// --------------------------------------------------------------------------
+// The read as the SCREENS take it: ok, or failed
+// --------------------------------------------------------------------------
+
+/**
+ * One review source whose HARD reads are watched and whose LOCKED reads are
+ * not (ticket 57d).
+ *
+ * The sitting, the questions and the answers are content: a non-ok status
+ * there is a broken read and the screen must say so. The key and the prose are
+ * a STATE: `question_keys()` (0030) and `question_explanations()` (0037) both
+ * answer 403 while the student has an open exam sitting of the same test
+ * (F-E5), the reader already renders that as `right: null`, and a probe
+ * wrapped around everything would turn the lock into "something went wrong".
+ *
+ * So two drivers, one object: the watched one for the three content reads, the
+ * plain one for the two that are allowed to be refused.
+ */
+function watchedReviewSource(
+  options: SupabaseReviewSourceOptions,
+  fetchImpl: typeof fetch,
+): ReviewSource {
+  const watched = createSupabaseReviewSource({ ...options, fetchImpl });
+  const unwatched = createSupabaseReviewSource(options);
+  return {
+    ...watched,
+    readKeys: unwatched.readKeys,
+    readExplanations: unwatched.readExplanations,
+  };
+}
+
+/**
+ * The review of the newest submitted sitting, as a RESULT
+ * (issue 54a shape, ticket 57d).
+ *
+ * `{ ok: true, data: null }` is "there is nothing to review": no sitting,
+ * every sitting still open, or a sitting RLS did not hand over. One answer for
+ * all three, exactly as `readAttemptReview()` promises, because telling them
+ * apart is the leak.
+ *
+ * `{ ok: false }` is "the read broke": an expired token (401), a missing
+ * column, a dropped connection. The screen shows the shared error state and
+ * offers Retry instead of claiming the student has never sat the paper.
+ *
+ * NOTHING HERE WRITES, and it cannot: `ReviewSource` has no write method, so
+ * the 57b rule that a page view creates no sitting survives this wrapper.
+ */
+export async function readAttemptReviewResult(
+  options: SupabaseReviewSourceOptions,
+  target: ReviewTarget,
+): Promise<ReadResult<AttemptReview | null>> {
+  return readWithProbe(
+    (fetchImpl) => readAttemptReview(watchedReviewSource(options, fetchImpl), target),
+    options.fetchImpl,
+  );
 }

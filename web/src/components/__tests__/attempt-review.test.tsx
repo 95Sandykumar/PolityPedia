@@ -59,6 +59,9 @@ function review(over: Partial<AttemptReview> = {}): AttemptReview {
   return {
     attemptId: ATTEMPT,
     mode: 'practice',
+    // The whole paper. The panel never reads this; the page that builds the
+    // Retake href does (ticket 57d).
+    topicId: null,
     score: 1,
     total: 3,
     percent: 33,
