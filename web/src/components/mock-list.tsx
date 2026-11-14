@@ -41,7 +41,12 @@
  *    apart, 30 seconds, B6). A live row unlocks the rows here and now; no row
  *    after 30 seconds gets an honest "this can take a few minutes" and a Check
  *    again button that only ever READS.
- *  * The window was closed, or the card was refused -> "You were not charged."
+ *  * The window was closed with no success handler -> ONE read of `set_access`
+ *    first (issue 60b-dismiss-checks-access). A closed window is NOT proof the
+ *    money stayed put: a phone can lose its network between the charge and the
+ *    callback. Access true opens the set; access false, or a read that failed,
+ *    says "we could not confirm a payment". This screen never tells a student
+ *    they were not charged, because from here we cannot know that.
  *  * A 100% coupon -> the rows open at once, because the server wrote
  *    `set_access` before it answered `start()`.
  *
@@ -142,8 +147,12 @@ type UnlockKind =
   | 'received'
   /** 30 seconds of reads found nothing. Not a failure: a wait. */
   | 'slow'
-  /** The window closed with no payment, or the card was refused. */
-  | 'notCharged'
+  /**
+   * The window closed, one read of `set_access` answered, and the set is shut
+   * (issue 60b-dismiss-checks-access). "We could not confirm", never "you
+   * were not charged": the read says nothing about the student's bank.
+   */
+  | 'unconfirmed'
   /** A 100% coupon. The server opened the set before it answered. */
   | 'free';
 
@@ -157,8 +166,31 @@ const UNLOCK_MESSAGE: Record<UnlockKind, MessageKey> = {
   checking: 'checkout.checking',
   received: 'checkout.received',
   slow: 'checkout.slow',
-  notCharged: 'checkout.notCharged',
+  unconfirmed: 'checkout.unconfirmed',
   free: 'checkout.unlockedFree',
+};
+
+/**
+ * WHY we are reading `set_access`, which decides what the banner says while
+ * the read runs and what it says when the read finds nothing.
+ *
+ *  * `paid` -- Razorpay's success handler fired. The webhook is on its way, so
+ *    the full bounded poll runs (B6) and "a few minutes" is the honest end.
+ *  * `again` -- the Check again button: a student saying "look now". One read.
+ *  * `closed` -- the window shut and the success handler never fired (issue
+ *    60b-dismiss-checks-access). One read decides between the open set and
+ *    "we could not confirm", and the banner says NOTHING NEW until it answers:
+ *    a pause is better than a guess about somebody's money.
+ */
+type CheckReason = 'paid' | 'again' | 'closed';
+
+const CHECK_PLAN: Record<
+  CheckReason,
+  { immediate: boolean; maxReads?: number; saying?: UnlockKind; whenShut: UnlockKind }
+> = {
+  paid: { immediate: false, saying: 'checking', whenShut: 'slow' },
+  again: { immediate: true, maxReads: 1, saying: 'checking', whenShut: 'slow' },
+  closed: { immediate: true, maxReads: 1, whenShut: 'unconfirmed' },
 };
 
 export function MockList({
@@ -230,23 +262,27 @@ export function MockList({
   useEffect(() => () => poll.current?.stop(), []);
 
   /**
-   * Read `set_access` until it says the set is open, or until the budget runs
-   * out (B6). `immediate` is the Check again button: one read, now.
+   * Read `set_access` until it says the set is open, or until this reason's
+   * budget runs out (B6). The reason, not the caller, decides the budget and
+   * the two sentences: see CHECK_PLAN.
    */
-  function check(set: MockSetRow, immediate: boolean) {
+  function check(set: MockSetRow, reason: CheckReason) {
+    const plan = CHECK_PLAN[reason];
     poll.current?.stop();
-    setUnlocking({ setId: set.id, kind: 'checking' });
+    // `closed` says nothing yet: its one read is what earns the right to.
+    if (plan.saying) setUnlocking({ setId: set.id, kind: plan.saying });
     poll.current = startAccessPoll({
       reader: accessReader ?? defaultReader(),
       setId: set.id,
-      immediate,
-      // Check again is a student saying "look now", not a second 30 seconds.
-      ...(immediate ? { maxReads: 1 } : {}),
+      immediate: plan.immediate,
+      // One read for Check again and for a closed window, not a second 30
+      // seconds; the full ten only after Razorpay said it took the money.
+      ...(plan.maxReads === undefined ? {} : { maxReads: plan.maxReads }),
       onOpen: () => {
         setOpened((was) => ({ ...was, [set.id]: true }));
         setUnlocking({ setId: set.id, kind: 'received' });
       },
-      onWaiting: () => setUnlocking({ setId: set.id, kind: 'slow' }),
+      onWaiting: () => setUnlocking({ setId: set.id, kind: plan.whenShut }),
     });
   }
 
@@ -286,11 +322,17 @@ export function MockList({
         // is start a read. The webhook plus `set_access` are the sale.
         onPaid: () => {
           paid = true;
-          check(set, false);
+          check(set, 'paid');
         },
+        // The window shut with no success handler. Razorpay may still have
+        // taken the money: the handler is a browser callback and a phone on a
+        // train loses it. So ASK THE SERVER ONCE before saying anything
+        // (issue 60b-dismiss-checks-access). The old code said "you were not
+        // charged" here with no read at all, which is a false statement about
+        // money every time the callback is the thing that got lost.
         onDismiss: () => {
           if (paid) return;
-          setUnlocking({ setId: set.id, kind: 'notCharged' });
+          check(set, 'closed');
         },
       });
       // The window is up. One of the two callbacks above says what happened.
@@ -576,7 +618,7 @@ export function MockList({
                   role="status"
                   aria-live="polite"
                   className={
-                    status.kind === 'error' || status.kind === 'notCharged'
+                    status.kind === 'error' || status.kind === 'unconfirmed'
                       ? 'text-sm leading-5 text-wrong'
                       : status.kind === 'received' || status.kind === 'free'
                         ? 'text-sm leading-5 font-medium text-correct'
@@ -592,26 +634,21 @@ export function MockList({
                 {/* READS, and only reads. `check()` goes to
                     `/api/me/set-access`, which has no POST on it, so this
                     button can never become a second charge. */}
-                {status.kind === 'slow' ? (
-                  <button type="button" onClick={() => check(set, true)} className={ACTION}>
+                {status.kind === 'slow' || status.kind === 'unconfirmed' ? (
+                  <button type="button" onClick={() => check(set, 'again')} className={ACTION}>
                     <span className="flex flex-col items-center">
                       <Lines keyName="checkout.checkAgain" mode={mode} />
                     </span>
                   </button>
                 ) : null}
 
-                {/* Nothing was taken, so a fresh checkout is the right offer. */}
-                {status.kind === 'notCharged' ? (
-                  <button
-                    type="button"
-                    onClick={() => void unlock(set)}
-                    className={ACTION_PRIMARY}
-                  >
-                    <span className="flex flex-col items-center">
-                      <Lines keyName="checkout.tryAgain" mode={mode} />
-                    </span>
-                  </button>
-                ) : null}
+                {/* NO second checkout button here (issue
+                    60b-dismiss-checks-access). We could not confirm the
+                    payment, so offering "Try again" right under that sentence
+                    invites a second charge for money that may already be ours.
+                    The set's own Unlock button is still on screen for a
+                    student who really was not charged, and the server refuses
+                    a second order while one is pending (issue 61). */}
               </div>
             ) : null}
           </section>
