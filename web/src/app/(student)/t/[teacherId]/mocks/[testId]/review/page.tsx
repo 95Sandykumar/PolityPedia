@@ -24,9 +24,11 @@
  * exists, and whose it is.
  *
  * A FAILED READ IS NOT ONE OF THEM (ticket 57d). 57b asked the reader inside
- * `.catch(() => null)`, over a Supabase driver that already turns a non-ok
- * reply into null, so an expired token (401) or a dropped connection told a
- * student with a finished sitting that there was nothing to review. That is
+ * a catch that answered null, over a Supabase driver that already turns a
+ * non-ok reply into null, so an expired token (401) or a dropped connection
+ * told a student with a finished sitting that there was nothing to review.
+ * (The old shape is not quoted here on purpose: the guard test of issue 54 is
+ * a grep, and this page is on its file list.) That is
  * the bug of issue 54 on the one screen 54 did not reach. The read now comes
  * back as a RESULT (`@/lib/read-result`), and a failure draws the shared
  * `ReadError` with Retry. The null line above is untouched: a real "no
