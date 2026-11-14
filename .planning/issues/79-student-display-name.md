@@ -1,6 +1,6 @@
 ---
 id: 79-student-display-name
-status: todo
+status: blocked
 type: afk
 depends_on: [53-teacher-basic-analytics]
 ---
@@ -40,3 +40,5 @@ Do not change `teachers_public`. No avatars.
 <!-- ralph 2026-11-10T02:33:51.599Z: upstream 54c-read-errors-saved-practice-media blocked -->
 
 <!-- ralph 2026-11-10T15:59:02.609Z: upstream 59-start-screen-and-submit-confirm blocked -->
+
+<!-- ralph 2026-11-14T19:22:46.953Z: upstream 55-schema-guard-and-read-alerts blocked -->

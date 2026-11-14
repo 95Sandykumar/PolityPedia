@@ -1,6 +1,6 @@
 ---
 id: 69-continue-card
-status: todo
+status: blocked
 type: afk
 depends_on: [56-result-page, 68-free-test-card-and-mock-list-cleanup]
 ---
@@ -37,3 +37,5 @@ No streak or progress here (ticket 70).
 <!-- ralph 2026-11-10T02:33:51.593Z: upstream 54c-read-errors-saved-practice-media blocked -->
 
 <!-- ralph 2026-11-10T16:14:47.504Z: upstream 60-after-pay-screen blocked -->
+
+<!-- ralph 2026-11-14T19:44:55.350Z: upstream 62-prepay-card-and-my-purchases blocked -->

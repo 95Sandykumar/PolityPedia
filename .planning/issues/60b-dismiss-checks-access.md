@@ -1,6 +1,6 @@
 ---
 id: 60b-dismiss-checks-access
-status: todo
+status: done
 type: afk
 depends_on: [60-after-pay-screen]
 ---
@@ -27,3 +27,5 @@ The "you were not charged" sentence must not appear anywhere any more.
 
 ## Notes / scope guard
 No migration. No new endpoint. Do not touch the checkout route. 2 files at most plus tests.
+
+<!-- ralph 2026-11-14T19:40:56.698Z: committed + tests pass -->

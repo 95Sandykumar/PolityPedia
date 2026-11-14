@@ -1,6 +1,6 @@
 ---
 id: 62-prepay-card-and-my-purchases
-status: todo
+status: blocked
 type: afk
 depends_on: [60-after-pay-screen]
 ---
@@ -40,3 +40,5 @@ No email receipt, no invoice PDF, no refund button.
 <!-- ralph 2026-11-10T02:33:51.588Z: upstream 54c-read-errors-saved-practice-media blocked -->
 
 <!-- ralph 2026-11-10T16:14:47.501Z: upstream 60-after-pay-screen blocked -->
+
+<!-- ralph 2026-11-14T19:44:55.346Z: no new commit -- slice unfinished -->

@@ -1,6 +1,6 @@
 ---
 id: 73-practise-saved-session
-status: todo
+status: blocked
 type: afk
 depends_on: [72-saved-cards-show-answers]
 ---
@@ -35,3 +35,5 @@ No due dates or intervals (ticket 74).
 <!-- ralph 2026-11-10T03:45:31.388Z: upstream 72-saved-cards-show-answers blocked -->
 
 <!-- ralph 2026-11-10T16:25:48.919Z: upstream 72-saved-cards-show-answers blocked -->
+
+<!-- ralph 2026-11-14T19:55:23.790Z: no new commit -- slice unfinished -->
