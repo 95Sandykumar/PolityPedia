@@ -429,6 +429,15 @@ export interface ReviewQuestion {
 export interface AttemptReview {
   attemptId: string;
   mode: AttemptMode;
+  /**
+   * The topic the sitting was filtered to, or null for the WHOLE paper
+   * (issue 17). Read only: no migration, the column is already on `attempts`.
+   *
+   * It is here for Retake. "Again" means the paper they just sat, and a
+   * topic-filtered sitting retaken as the full paper is a different paper
+   * (ticket 57d).
+   */
+  topicId: string | null;
   /** The SERVER-stored score (0031). Read, never worked out again. */
   score: number;
   /** Questions in the sitting. `right + wrong + skipped` is exactly this. */

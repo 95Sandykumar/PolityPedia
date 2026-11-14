@@ -43,6 +43,14 @@ const FILES = [
   'src/lib/videos/page-data.ts',
   'src/lib/posts/server-posts.ts',
   'src/app/(student)/_data/student-ui-data.ts',
+  // The review slice, added by ticket 57d. It had the same bug: both pages
+  // read the sitting inside `.catch(() => null)` over a driver that already
+  // turns a 401 into null, so an expired token said "nothing to review" to a
+  // student with a finished sitting. The pages are on this list so putting
+  // that catch back fails here, not in production.
+  'src/lib/attempts/review.ts',
+  'src/app/(student)/t/[teacherId]/mocks/[testId]/review/page.tsx',
+  'src/app/(student)/t/[teacherId]/papers/[paperId]/review/page.tsx',
 ] as const;
 
 /**
@@ -101,7 +109,29 @@ const ALLOWED: Record<string, { readonly count: number; readonly why: string }> 
     count: 1,
     why: 'teacher screen, out of scope for issue 54',
   },
+
+  // The review DRIVER, not the review reader. It is the 54a design: the
+  // Supabase client keeps failing soft, and `readAttemptReviewResult()`
+  // (57d) runs it behind the probe, which has already recorded the non-ok
+  // status by then, so the pages still get { ok: false }. The two here are
+  // the sitting lookup and the prose RPC; the prose one is also the key
+  // lock answering 403, which must stay a state and never an error.
+  'src/lib/attempts/review.ts#createSupabaseReviewSource': {
+    count: 2,
+    why: 'the Supabase driver fails soft on purpose; the 57d probe above it reports the failure',
+  },
 };
+
+/**
+ * Files that must hold NO swallowed read at all. They are in FILES too, so a
+ * swallow in one of them already fails the test above with a key that is not
+ * in ALLOWED; this list is the same rule said out loud, so the next reader of
+ * these two pages knows the catch is not coming back (ticket 57d).
+ */
+const NEVER = [
+  'src/app/(student)/t/[teacherId]/mocks/[testId]/review/page.tsx',
+  'src/app/(student)/t/[teacherId]/papers/[paperId]/review/page.tsx',
+] as const;
 
 /**
  * The source with every `readWithProbe(...)` call blanked out, newlines kept
@@ -168,6 +198,15 @@ describe('student readers never swallow a failed read', () => {
     for (const [key, value] of Object.entries(ALLOWED)) {
       expect(value.why.length, key).toBeGreaterThan(20);
       expect(value.count, key).toBeGreaterThan(0);
+    }
+  });
+
+  it('leaves the two review pages with no swallowed read', () => {
+    // Ticket 57d. Both pages used to read the sitting inside a catch that
+    // answered null, so a 401 drew the empty state. Each is also in FILES, so
+    // adding one back shows up as a brand new key in the test above.
+    for (const file of NEVER) {
+      expect(countSwallows(file), file).toEqual({});
     }
   });
 
