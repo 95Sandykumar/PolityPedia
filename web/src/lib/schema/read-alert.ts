@@ -4,7 +4,8 @@
  * Ticket 54 shows the student an error. This file makes Boss hear about it: a
  * failed read (400, or any 5xx) writes ONE line on /admin/alerts.
  *
- * REUSES `reconcile_alerts`, no migration. Its `kind` list is a CHECK, so the
+ * REUSES `reconcile_alerts` through its own tiny writer (`read-alert-writer.ts`,
+ * NOT the laptop-only ledger store), no migration. Its `kind` list is a CHECK, so the
  * line is filed as `bad_event` and told apart by its subject, which starts with
  * `read_failed:`. The alerts page reads that prefix to give it its own title.
  * (A dedicated `read_failed` kind is cleaner but needs a migration, which this
@@ -25,20 +26,12 @@
  * Nothing here reads env, fetch or Supabase at import time (web/CLAUDE.md).
  * No Telegram, no email: the alert row is the whole delivery (scope guard).
  */
-import {
-  createSupabaseReconcileStore,
-  readReconcileServiceEnv,
-} from '@/lib/ledger/supabase-reconcile-store';
-import type { ReconcileAlertInput } from '@/lib/ledger/types';
 import { READ_ALERT_KIND, READ_ALERT_PREFIX } from './read-alert-subject';
+import { readAlertWriter, type ReadAlertStore } from './read-alert-writer';
 
 export const READ_ALERT_WINDOW_MS = 10 * 60 * 1000;
 export { READ_ALERT_KIND, READ_ALERT_PREFIX };
-
-/** The slice of the reconcile store this file writes through. */
-export interface ReadAlertStore {
-  recordAlert(input: ReconcileAlertInput): Promise<boolean>;
-}
+export type { ReadAlertStore };
 
 export interface ReadFailure {
   /** From `readFailureRoute`. Already safe to store. */
@@ -95,9 +88,6 @@ export function createReadAlertReporter(
       const isNew = await options.store.recordAlert({
         kind: READ_ALERT_KIND,
         subject: subjectFor(failure, at),
-        orderId: null,
-        expectedPaise: null,
-        actualPaise: null,
       });
       return isNew ? 'written' : 'known';
     } catch {
@@ -110,23 +100,15 @@ export function createReadAlertReporter(
 let shared: ((failure: ReadFailure) => Promise<ReadAlertOutcome>) | null = null;
 
 /**
- * The reporter the app uses. The store is built per call, so env is read at
- * call time and a build with no env still works. With no service key set it
- * does nothing (tests, local dev without keys).
+ * The reporter the app uses. Env is read at call time (never at import), so a
+ * build with no env still works. With no service key it does nothing and warns
+ * once (`readAlertWriter`). The writer is this folder's own, never the ledger's.
  */
 export function reportReadFailure(failure: ReadFailure): Promise<ReadAlertOutcome> {
-  if (!shared) {
-    let store: ReadAlertStore | null = null;
-    shared = createReadAlertReporter({
-      get store() {
-        if (!readReconcileServiceEnv()) return null;
-        // A hung alert write must not hold the student's error page open.
-        return (store ??= createSupabaseReconcileStore({
-          fetchImpl: (input, init) =>
-            fetch(input, { ...init, signal: AbortSignal.timeout(2000) }),
-        }));
-      },
-    });
-  }
+  shared ??= createReadAlertReporter({
+    get store() {
+      return readAlertWriter();
+    },
+  });
   return shared(failure);
 }
