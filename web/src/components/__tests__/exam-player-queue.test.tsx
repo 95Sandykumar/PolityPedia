@@ -663,6 +663,7 @@ describe('auto-submit at the deadline', () => {
 
     route.restoreSubmit();
     fireEvent.click(screen.getByTestId('exam-submit'));
+    fireEvent.click(screen.getByTestId('exam-confirm-yes'));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
