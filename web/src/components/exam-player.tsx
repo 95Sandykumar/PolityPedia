@@ -388,8 +388,14 @@ export function ExamPlayer({
    * THE SAME EFFECT FLUSHES ON MOUNT, which is how a RELOAD finishes what the
    * closed tab started. On unmount the queue is stopped (B6), and what is
    * still held stays on the phone for the next page load.
+   *
+   * `start()` FIRST (58b). `next.config.ts` has `reactStrictMode: true`, so in
+   * development React runs mount, cleanup, mount over this SAME queue, and the
+   * cleanup's `stop()` used to be permanent: after it no answer was ever sent.
+   * In production the effect runs once and `start()` is a no-op.
    */
   useEffect(() => {
+    queue.start();
     setHeldIds(queue.waiting());
     const off = queue.subscribe(() => setHeldIds(queue.waiting()));
     void queue.flush();

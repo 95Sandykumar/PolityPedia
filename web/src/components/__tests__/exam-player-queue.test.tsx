@@ -22,6 +22,7 @@
  * The client is a fake and the storage is a Map, so there is no network call,
  * no key and no real `localStorage` here (web/CLAUDE.md).
  */
+import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExamPlayer } from '../exam-player';
@@ -292,6 +293,52 @@ describe('an answer the network refused', () => {
     });
 
     await waitFor(() => expect(screen.queryByTestId('exam-saving')).toBeNull());
+  });
+});
+
+// --------------------------------------------------------------------------
+// React StrictMode (58b item 2)
+// --------------------------------------------------------------------------
+describe('under React.StrictMode', () => {
+  const strict = (client: BrowserExamClient, queue?: ExamAnswerQueue) =>
+    render(
+      <React.StrictMode>
+        <ExamPlayer
+          questions={STRIPPED}
+          attemptId={ATTEMPT}
+          deadlineAt={new Date(Date.now() + 90 * 60 * 1000).toISOString()}
+          mode="en"
+          marking={CUET}
+          client={client}
+          queue={queue}
+          now={() => Date.now()}
+        />
+      </React.StrictMode>,
+    );
+
+  it('still sends a tapped answer after the dev mount, cleanup, mount (queue passed in)', async () => {
+    const { client, saved } = fakeClient();
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage: null,
+      save: (one) => client.saveAnswer(one),
+    });
+    strict(client, queue);
+
+    fireEvent.click(options()[1]);
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ questionId: PAPER[0].id, chosenIdx: 1 });
+  });
+
+  it('still sends a tapped answer when the player builds its own queue', async () => {
+    const { client, saved } = fakeClient();
+    strict(client);
+
+    fireEvent.click(options()[1]);
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ questionId: PAPER[0].id, chosenIdx: 1 });
   });
 });
 
