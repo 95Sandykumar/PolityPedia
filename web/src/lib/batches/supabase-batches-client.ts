@@ -23,6 +23,7 @@
  * response body (a Postgres message quotes policy and constraint names).
  */
 import { readSupabaseEnv, type SupabaseEnv } from '@/lib/auth/env';
+import { selectList } from '@/lib/schema/required-columns';
 import {
   isUuid,
   normalizeJoinCode,
@@ -39,7 +40,7 @@ const BATCH_SETS = '/rest/v1/batch_sets';
 const JOIN = '/rest/v1/rpc/join_batch';
 
 /** Never `select=*`, so a column added later cannot leak by accident. */
-const BATCH_COLUMNS = 'id,teacher_id,name,join_code,archived_at';
+const BATCH_COLUMNS = selectList('batches');
 const MEMBER_COLUMNS = 'batch_id,user_id,joined_at';
 const BATCH_SET_COLUMNS = 'batch_id,set_id';
 
