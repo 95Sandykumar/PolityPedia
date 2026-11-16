@@ -28,7 +28,7 @@ describe('required columns (issue 55)', () => {
         return new Response('[]', { status: 200 });
       }) as typeof fetch,
     });
-    await client.listMine();
+    await client.listLiveForTeacher('44444444-4444-4444-8444-444444444444');
     expect(urls[0]).toContain(`select=${selectList('papers')}`);
   });
 });
