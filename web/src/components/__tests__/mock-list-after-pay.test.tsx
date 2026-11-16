@@ -426,6 +426,51 @@ describe('the window was closed', () => {
     expect(h.reads).toHaveLength(0);
     expect(banner()).toHaveTextContent('Checking your payment...');
   });
+
+  // Review 2026-11-16, finding 1: while the one read is still out, the
+  // banner must not keep saying "Opening payment..." after the window shut.
+  it('says it is checking while the read is still out, and never "Opening payment"', async () => {
+    const h = harness();
+    // A read that never answers: a phone that lost the network.
+    h.accessReader = {
+      isOpen: (setId: string) => {
+        h.reads.push(setId);
+        return new Promise<boolean>(() => {});
+      },
+    };
+    draw(h);
+
+    await tapUnlock(h);
+    await gatewayDismissed(h);
+
+    expect(h.reads).toEqual([SET]);
+    expect(banner()).toHaveTextContent('Checking your payment...');
+    expect(banner()).not.toHaveTextContent('Opening payment');
+    expect(banner()).not.toHaveTextContent('not charged');
+    // Still one order. The button is held only while the read is out.
+    expect(h.started).toHaveLength(1);
+  });
+
+  // Review 2026-11-16, finding 2: a student who cancelled and taps Check
+  // again must not be told "We have your payment request".
+  it('Check again from "could not confirm" still says could not confirm', async () => {
+    const h = harness();
+    draw(h);
+
+    await tapUnlock(h);
+    await gatewayDismissed(h);
+    expect(banner()).toHaveTextContent('We could not confirm a payment.');
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    });
+
+    expect(h.reads).toHaveLength(2);
+    expect(banner()).toHaveTextContent('We could not confirm a payment.');
+    expect(banner()).not.toHaveTextContent('We have your payment request');
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
+    expect(h.started).toHaveLength(1);
+  });
 });
 
 // --------------------------------------------------------------------------

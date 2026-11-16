@@ -179,8 +179,16 @@ const UNLOCK_MESSAGE: Record<UnlockKind, MessageKey> = {
  *  * `again` -- the Check again button: a student saying "look now". One read.
  *  * `closed` -- the window shut and the success handler never fired (issue
  *    60b-dismiss-checks-access). One read decides between the open set and
- *    "we could not confirm", and the banner says NOTHING NEW until it answers:
- *    a pause is better than a guess about somebody's money.
+ *    "we could not confirm". While it runs the banner says "Checking your
+ *    payment...", which makes no claim either way. It must not keep saying
+ *    "Opening payment..." after the window has shut: a stalled read would
+ *    leave that stale line up with no button (review 2026-11-16, finding 1).
+ *    The reader's own timeout turns a stall into a failed read.
+ *
+ * Check again keeps the sentence it was pressed from when the set is still
+ * shut: pressed from "could not confirm" it ends in "could not confirm", and
+ * only after a real `paid` does it end in "we have your payment request". A
+ * student who cancelled must never be told we have their payment (finding 2).
  */
 type CheckReason = 'paid' | 'again' | 'closed';
 
@@ -190,7 +198,7 @@ const CHECK_PLAN: Record<
 > = {
   paid: { immediate: false, saying: 'checking', whenShut: 'slow' },
   again: { immediate: true, maxReads: 1, saying: 'checking', whenShut: 'slow' },
-  closed: { immediate: true, maxReads: 1, whenShut: 'unconfirmed' },
+  closed: { immediate: true, maxReads: 1, saying: 'checking', whenShut: 'unconfirmed' },
 };
 
 export function MockList({
@@ -266,10 +274,13 @@ export function MockList({
    * budget runs out (B6). The reason, not the caller, decides the budget and
    * the two sentences: see CHECK_PLAN.
    */
-  function check(set: MockSetRow, reason: CheckReason) {
+  function check(set: MockSetRow, reason: CheckReason, pressedFrom?: UnlockKind | 'error') {
     const plan = CHECK_PLAN[reason];
+    // Check again from "could not confirm" must not end in "we have your
+    // payment request": nothing says a payment was ever made.
+    const whenShut: UnlockKind =
+      reason === 'again' && pressedFrom === 'unconfirmed' ? 'unconfirmed' : plan.whenShut;
     poll.current?.stop();
-    // `closed` says nothing yet: its one read is what earns the right to.
     if (plan.saying) setUnlocking({ setId: set.id, kind: plan.saying });
     poll.current = startAccessPoll({
       reader: accessReader ?? defaultReader(),
@@ -282,7 +293,7 @@ export function MockList({
         setOpened((was) => ({ ...was, [set.id]: true }));
         setUnlocking({ setId: set.id, kind: 'received' });
       },
-      onWaiting: () => setUnlocking({ setId: set.id, kind: plan.whenShut }),
+      onWaiting: () => setUnlocking({ setId: set.id, kind: whenShut }),
     });
   }
 
@@ -635,7 +646,7 @@ export function MockList({
                     `/api/me/set-access`, which has no POST on it, so this
                     button can never become a second charge. */}
                 {status.kind === 'slow' || status.kind === 'unconfirmed' ? (
-                  <button type="button" onClick={() => check(set, 'again')} className={ACTION}>
+                  <button type="button" onClick={() => check(set, 'again', status.kind)} className={ACTION}>
                     <span className="flex flex-col items-center">
                       <Lines keyName="checkout.checkAgain" mode={mode} />
                     </span>
