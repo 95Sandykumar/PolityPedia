@@ -662,6 +662,11 @@ export const dictionary = {
     'alerts.kindBadEvent': 'An event we can never accept',
     'alerts.detailBadEvent':
       'Razorpay sent something we cannot act on, however often it is retried. Open the event at Razorpay and deal with that payment by hand.',
+    // A student read failed (issue 55-schema-guard-and-read-alerts). Filed as a
+    // `bad_event` row; the subject starts with `read_failed:`.
+    'alerts.kindReadFailed': 'A student page could not read the database',
+    'alerts.detailReadFailed':
+      'A student screen showed its error state because the database answered with an error. The line below names the route and the code. A 400 usually means a column the app selects is missing: run npm run check:schema against the database, then apply the missing migration.',
     // The two DROPPED subscription charges (0039, issue 40-charge-alerts). The
     // retry buys nothing, so only a human can finish these.
     'alerts.kindUnknownSubscription': 'A charge for a plan we have no record of',
@@ -1386,6 +1391,10 @@ export const dictionary = {
     'alerts.kindBadEvent': 'ऐसा इवेंट जो कभी नहीं चलेगा',
     'alerts.detailBadEvent':
       'Razorpay ने कुछ ऐसा भेजा जिस पर हम कुछ नहीं कर सकते, कितनी बार भी कोशिश हो। Razorpay पर इवेंट खोलें और वह पेमेंट हाथ से निपटाएँ।',
+    // विद्यार्थी का पेज डेटाबेस नहीं पढ़ पाया (issue 55)।
+    'alerts.kindReadFailed': 'विद्यार्थी का पेज डेटाबेस नहीं पढ़ पाया',
+    'alerts.detailReadFailed':
+      'डेटाबेस ने गलती लौटाई, इसलिए विद्यार्थी की स्क्रीन पर एरर दिखा। नीचे की लाइन में रूट और कोड है। 400 का मतलब अक्सर यह होता है कि ऐप जो कॉलम माँगता है वह डेटाबेस में नहीं है: डेटाबेस पर npm run check:schema चलाएँ, फिर छूटा माइग्रेशन लगाएँ।',
     // छूटे हुए दो सब्सक्रिप्शन चार्ज (0039).
     'alerts.kindUnknownSubscription': 'ऐसे प्लान का चार्ज जो हमारे पास नहीं है',
     'alerts.detailUnknownSubscription':

@@ -42,3 +42,8 @@ Do not run the check against the live database yourself. No Telegram or email se
 <!-- ralph 2026-11-14T19:22:46.939Z: no new commit -- slice unfinished -->
 
 <!-- 2026-11-16 session: held from Ralph, built by a builder agent in session (Boss chose A). 58b was never built with R1 R2. -->
+
+## Follow-up (2026-11-16 build)
+- Only 4 readers build their `select=` from `web/src/lib/schema/required-columns.ts` (batches, mock_sets, mock_tests, papers). About 95 other `select=` strings in `web/src` are NOT checked by `npm run check:schema`. Move each into the constants file when next touched.
+- The read-failure alert is filed as kind `bad_event` with subject `read_failed:...` (no migration). A dedicated kind needs a `reconcile_alerts_kind_check` migration.
+- The throttle window is in memory per server instance, plus the database bucket dedupe across instances.

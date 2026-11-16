@@ -10,6 +10,7 @@
 - SQL migrations live in `supabase/migrations/` and start with the issue number (example `0006_follows.sql` for issue 06), so parallel slices never collide. RLS is on for every table.
 - DB tests use PGlite through `test/db.ts` (node env, `db` vitest project). See "Database tests" below.
 - Every label a user sees exists in English and Hindi through `src/lib/i18n.ts` (modes `en | hi | both`, default `en`).
+- Columns a reader selects live in `src/lib/schema/required-columns.ts` (readers build `select=` from `selectList()`). `npm run check:schema` compares them with a database and exits 1 naming each missing column: no `DATABASE_URL` checks the migration files on PGlite, with it checks that database (read-only). A failed student read (400 or 5xx) files one throttled `/admin/alerts` line per route per 10 minutes (`src/lib/schema/read-alert.ts`).
 - Links use `prefetch={false}` (no viewport prefetch, B3).
 - ESM imports use the `@/` alias for `src/`.
 
