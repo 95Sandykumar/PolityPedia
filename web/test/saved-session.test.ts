@@ -303,6 +303,45 @@ describe('0052_saved_session: start_saved_session()', () => {
     expect(stored.rows[0].submitted_at).not.toBeNull();
   });
 
+  it('takes the player s own upsert on a seeded row, and the verdict is still Postgres s', async () => {
+    await save(student, q.paper1, 'wrong');
+    const id = (await start(student, 'wrong')) as string;
+
+    // The exact shape src/lib/attempts/supabase-attempts-client.ts sends.
+    await db.asUser(student, (sql) =>
+      sql.query(
+        `insert into public.attempt_answers (attempt_id, question_id, chosen_idx, is_correct, marked, answered_at)
+         values ($1, $2, 0, true, false, now())
+         on conflict (attempt_id, question_id) do update
+           set chosen_idx = excluded.chosen_idx, is_correct = excluded.is_correct,
+               marked = excluded.marked, answered_at = excluded.answered_at`,
+        [id, q.paper1],
+      ),
+    );
+
+    const rows = await db.admin.query<{ chosen_idx: number; is_correct: boolean }>(
+      'select chosen_idx, is_correct from public.attempt_answers where attempt_id = $1',
+      [id],
+    );
+    expect(rows.rows).toEqual([{ chosen_idx: 0, is_correct: false }]);
+  });
+
+  it('takes no answer once the sitting is submitted', async () => {
+    await save(student, q.paper1, 'wrong');
+    const id = (await start(student, 'wrong')) as string;
+    await db.asUser(student, (sql) => sql.query('select public.score_attempt($1)', [id]));
+
+    // 0018's restrictive policy filters the row out, so the update changes 0 rows.
+    await db.asUser(student, (sql) =>
+      sql.query('update public.attempt_answers set chosen_idx = 2 where attempt_id = $1', [id]),
+    );
+    const rows = await db.admin.query<{ chosen_idx: number | null }>(
+      'select chosen_idx from public.attempt_answers where attempt_id = $1',
+      [id],
+    );
+    expect(rows.rows[0].chosen_idx).toBeNull();
+  });
+
   it('never changes the student s earlier attempts', async () => {
     await save(student, q.paper1, 'wrong');
     const earlier = await db.admin.query<{ id: string }>(
