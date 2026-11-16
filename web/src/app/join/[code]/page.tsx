@@ -16,12 +16,18 @@
  * them straight back here. It is rebuilt from the normalised code, never copied
  * from the request, and `signInPathFor` allow-lists it.
  *
+ * A signed-in student also sees WHOSE batch this is (teacher, batch, free sets)
+ * before tapping Join. That read is `join_preview()` with the student's own
+ * token. Any failure, or a code that is unknown or archived, gives no preview
+ * and the plain form below: a failed read never blocks a join.
+ *
  * Env is read here, on the server, inside the render, so the build needs no
  * environment variables (web/CLAUDE.md).
  */
 import { redirect } from 'next/navigation';
 import { JoinBatch } from '@/components/join-batch';
-import { joinCodeFromSegment, joinPath } from '@/lib/batches/types';
+import { createSupabaseBatchesClient } from '@/lib/batches/supabase-batches-client';
+import { joinCodeFromSegment, joinPath, type JoinPreview } from '@/lib/batches/types';
 import { signInPathFor } from '@/lib/auth/return-path';
 import { readStudentContext } from '@/lib/follows/student-page';
 
@@ -39,6 +45,18 @@ export default async function JoinBatchPage({
   // No session: the Join button could not work, so do not draw one.
   if (!session) redirect(signInPathFor(joinCode ? joinPath(joinCode) : null));
 
+  let preview: JoinPreview | null = null;
+  if (configured && joinCode) {
+    try {
+      preview = await createSupabaseBatchesClient({
+        accessToken: session.accessToken,
+        userId: session.userId,
+      }).previewJoin(joinCode);
+    } catch {
+      preview = null;
+    }
+  }
+
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col justify-center gap-3 px-4 py-6">
       <JoinBatch
@@ -47,6 +65,7 @@ export default async function JoinBatchPage({
         code={joinCode ?? ''}
         mode={mode}
         configured={configured}
+        preview={preview}
       />
     </main>
   );
