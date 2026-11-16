@@ -34,7 +34,7 @@ const readPracticeData = vi.fn();
 const readLivePapers = vi.fn();
 const readExamCatalogue = vi.fn();
 const readMockPracticeData = vi.fn();
-const readExamLoad = vi.fn();
+const readExamIntro = vi.fn();
 
 vi.mock('@/lib/follows/student-page', () => ({
   readStudentContext: () => readStudentContext(),
@@ -58,15 +58,15 @@ vi.mock('@/lib/practice/student-page', () => ({
 }));
 
 vi.mock('@/lib/exam/student-page', () => ({
-  readExamLoad: (...args: unknown[]) => readExamLoad(...args),
+  readExamIntro: (...args: unknown[]) => readExamIntro(...args),
 }));
 
 /**
  * The players, as stubs that say nothing but where they were told to go next.
  * A stub, not the real player: what is under test is the PROP the page passes.
  */
-vi.mock('@/components/practice-player', () => ({
-  PracticePlayer: ({
+vi.mock('@/components/practice-start', () => ({
+  PracticeStart: ({
     nextHref,
     reviewHref,
   }: {
@@ -80,8 +80,8 @@ vi.mock('@/components/practice-player', () => ({
   ),
 }));
 
-vi.mock('@/components/mock-exam-player', () => ({
-  MockExamPlayer: ({
+vi.mock('@/components/exam-start', () => ({
+  ExamStart: ({
     nextHref,
     reviewHref,
   }: {
@@ -160,14 +160,12 @@ beforeEach(() => {
     heading: 'Mock 1',
     examOpen: false,
   });
-  readExamLoad.mockReset().mockResolvedValue({
-    questions: [QUESTION],
-    attempt: attempt('exam'),
-    answers: [],
+  readExamIntro.mockReset().mockResolvedValue({
+    state: 'ready',
+    questionCount: 1,
+    durationMin: 90,
     marking: markingOf({ marksCorrect: 4, marksWrong: -1 }),
     heading: 'Mock 1',
-    durationMin: 90,
-    revealed: false,
   });
 });
 

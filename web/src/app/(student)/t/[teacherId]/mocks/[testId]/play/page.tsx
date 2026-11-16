@@ -4,37 +4,42 @@
  *   `?mode=practice` -> issue 17-practice-mode: no timer, result after every tap.
  *   `?mode=exam`     -> issue 18-exam-mode: a timer, and no answer until submit.
  *
- * THIS IS THE START ROUTE for both. Opening it creates (or resumes) the
- * `attempts` row for this test, in the mode and the topic the student chose on
- * the mock list. Its own URL, so Back works and a test can be shared
- * (DESIGN.md section 7); `mockPlayerPath()` on the list builds the link, and
- * the mode and the topic ride in the QUERY, so this page reads a choice the
- * student already made rather than guessing one.
+ * THIS PAGE ONLY READS (ticket 59-start-screen-and-submit-confirm). It used to
+ * create the `attempts` row, and in exam mode start the clock, on page load,
+ * so a refresh, a prefetch or a shared link could cost a student a sitting.
+ * Now it shows a start screen, and the sitting begins when the student taps
+ * Start: `POST /api/tests/<id>/start` for an exam, `POST /api/attempts/start`
+ * for practice. A sitting that is already open skips the intro and says Resume.
+ * Its own URL, so Back works and a test can be shared (DESIGN.md section 7);
+ * `mockPlayerPath()` on the list builds the link, and the mode and the topic
+ * ride in the QUERY, so this page reads a choice the student already made
+ * rather than guessing one.
  *
  * Every read runs HERE, on the server, with the student's own access token out
  * of the httpOnly session cookie, so Postgres RLS decides. A LOCKED test gets
  * no questions (`0016_set_access.sql`) and no sitting at all
- * (`attempts_mock_needs_access` in `0017`), so tapping Attempt on a locked row
- * lands on a page that says it is not ready, never on a player with nothing
- * in it.
+ * (`attempts_mock_needs_access` in `0017`), so it lands on "This test is
+ * locked", never on a player with nothing in it. An ARCHIVED test takes no new
+ * sitting (`attempts_no_new_on_archived`, 0041) and says so; an archived SET
+ * does not stop a buyer.
  *
  * WHY EXAM MODE IS A DIFFERENT COMPONENT. In practice mode the page hands the
  * player whole `Question`s, because D3 shows the result after every tap. In
- * exam mode `readExamLoad` STRIPS `correct_idx` and `teacher_explanation`
- * before the payload leaves the server (F-E5), so the exam player is handed
- * questions that do not contain a right answer and cannot draw one. The timer
- * is a `deadline_at` in the row, and `0018_exam_mode.sql` refuses a write
- * after it, so the countdown on screen is a courtesy and not the gate.
+ * exam mode the question text does not even reach the browser until Start, and
+ * `readExamLoad` STRIPS `correct_idx` and `teacher_explanation` before the
+ * payload leaves the server (F-E5). The timer is a `deadline_at` in the row,
+ * and `0018_exam_mode.sql` refuses a write after it, so the countdown on screen
+ * is a courtesy and not the gate. The server stays the deadline gate.
  */
-import { MockExamPlayer } from '@/components/mock-exam-player';
+import { ExamStart } from '@/components/exam-start';
+import { PracticeStart } from '@/components/practice-start';
 import { BackLink, EmptyState, PageHeader } from '@/components/student-ui';
 import { ListChecks, Timer } from 'lucide-react';
-import { PracticePlayer } from '@/components/practice-player';
-import { readExamLoad } from '@/lib/exam/student-page';
+import { readExamIntro } from '@/lib/exam/student-page';
 import { readStudentContext } from '@/lib/follows/student-page';
 import { readMockPracticeData } from '@/lib/practice/student-page';
 import { readRequestedMode, readTopicFilter } from '@/lib/practice/types';
-import { plain } from '@/lib/i18n';
+import { plain, type MessageKey } from '@/lib/i18n';
 
 export default async function MockPlayerPage({
   params,
@@ -53,79 +58,88 @@ export default async function MockPlayerPage({
 
   const titleKey = attemptMode === 'exam' ? 'exam.title' : 'mockList.practice';
 
+  // READ ONLY: neither read creates a sitting (ticket 59).
   const [practice, exam] = await Promise.all([
     configured && attemptMode === 'practice'
-      ? readMockPracticeData(session, testId, { mode: attemptMode, topicId, langMode: mode })
+      ? readMockPracticeData(session, testId, { mode: attemptMode, topicId, langMode: mode, start: false })
       : Promise.resolve(null),
     configured && attemptMode === 'exam'
-      ? readExamLoad(session, testId, { topicId, langMode: mode })
+      ? readExamIntro(session, testId, { topicId, langMode: mode })
       : Promise.resolve(null),
   ]);
 
-  const sitting = attemptMode === 'exam' ? exam?.attempt : practice?.attempt;
+  const nextHref = `/t/${teacherId}/mocks`;
+  const reviewHref = `/t/${teacherId}/mocks/${testId}/review`;
+
+  /** One line, one icon: the page's only message when there is nothing to start. */
+  const say = (key: MessageKey) => <EmptyState Icon={ListChecks} text={plain(key, mode)} />;
+
+  let body;
+  if (!configured) {
+    body = say(attemptMode === 'exam' ? 'exam.notConfigured' : 'player.notConfigured');
+  } else if (attemptMode === 'exam') {
+    if (!exam || exam.state === 'unconfigured') body = say('exam.notConfigured');
+    else if (exam.state === 'archived') body = say('start.archived');
+    else if (exam.state === 'locked') body = say('start.locked');
+    else if (exam.state === 'error') body = say('start.failed');
+    else {
+      body = (
+        <ExamStart
+          intro={exam}
+          testId={testId}
+          topicId={topicId}
+          mode={mode}
+          nextHref={nextHref}
+          // "Review mistakes" (ticket 57b): the READ ONLY review of this same
+          // test, never this page again, which would start a new sitting.
+          reviewHref={reviewHref}
+        />
+      );
+    }
+  } else if (practice?.examOpen) {
+    // Scenario B of the 2026-11-05 review (issue 30-exam-key-lock): this
+    // student is still sitting the SAME test under a clock, and practice mode
+    // shows the right answer after every tap. Postgres refuses both the answer
+    // key and the practice sitting; this line is only how the student is told
+    // WHY, in their own language.
+    body = (
+      <EmptyState
+        Icon={Timer}
+        text={plain('player.examOpen', mode)}
+        action={{
+          href: `/t/${teacherId}/mocks/${testId}/play?mode=exam`,
+          label: plain('mockList.exam', mode),
+        }}
+      />
+    );
+  } else if (!practice) {
+    body = say('player.notConfigured');
+  } else if (practice.attempt === null && practice.archived) {
+    body = say('start.archived');
+  } else if (practice.attempt === null && practice.readFailed) {
+    body = say('start.failed');
+  } else if (practice.attempt === null && practice.questions.length === 0) {
+    body = say('start.locked');
+  } else {
+    body = (
+      <PracticeStart
+        questions={practice.questions}
+        resume={practice.attempt !== null}
+        target={{ testId, paperId: null, topicId }}
+        mode={mode}
+        examName={practice.heading}
+        marking={practice.marking}
+        nextHref={nextHref}
+        reviewHref={reviewHref}
+      />
+    );
+  }
 
   return (
     <section className="flex flex-col gap-3">
       <BackLink href={`/t/${teacherId}/mocks`} mode={mode} labelKey="sui.backToMocks" />
       <PageHeader titleKey={titleKey} mode={mode} />
-
-      {/* Scenario B of the 2026-11-05 review (issue 30-exam-key-lock): this
-          student is still sitting the SAME test under a clock, and practice
-          mode shows the right answer after every tap. Postgres refuses both
-          the answer key and the practice sitting; this line is only how the
-          student is told WHY, in their own language. */}
-      {practice?.examOpen ? (
-        <EmptyState
-          Icon={Timer}
-          text={plain('player.examOpen', mode)}
-          action={{
-            href: `/t/${teacherId}/mocks/${testId}/play?mode=exam`,
-            label: plain('mockList.exam', mode),
-          }}
-        />
-      ) : /* No keys, a locked test, or no sitting to write into: say so rather
-             than take answers the player cannot store. */
-      !sitting ? (
-        <EmptyState
-          Icon={ListChecks}
-          text={plain(attemptMode === 'exam' ? 'exam.notConfigured' : 'player.notConfigured', mode)}
-        />
-      ) : attemptMode === 'exam' && exam?.attempt ? (
-        <MockExamPlayer
-          questions={exam.questions}
-          attemptId={exam.attempt.id}
-          testId={testId}
-          topicId={topicId}
-          deadlineAt={exam.attempt.deadlineAt}
-          mode={mode}
-          examName={exam.heading}
-          marking={exam.marking}
-          startedAnswers={exam.answers}
-          revealed={exam.revealed}
-          score={exam.attempt.score}
-          // Where the result page's "Next test" goes (ticket 56b). The mocks
-          // list of this teacher, which is where the next test of the set is.
-          nextHref={`/t/${teacherId}/mocks`}
-          // And where "Review mistakes" goes (ticket 57b): the READ ONLY review
-          // of this same test. Not this page again, which would start a new
-          // sitting, which is the bug persona-1 hit.
-          reviewHref={`/t/${teacherId}/mocks/${testId}/review`}
-        />
-      ) : practice?.attempt ? (
-        <PracticePlayer
-          questions={practice.questions}
-          attemptId={practice.attempt.id}
-          mode={mode}
-          examName={practice.heading}
-          marking={practice.marking}
-          startedAnswers={practice.answers}
-          // The same list in practice mode: one test done, the next one is
-          // one tap away (ticket 56b).
-          nextHref={`/t/${teacherId}/mocks`}
-          // The same review route in practice mode (ticket 57b).
-          reviewHref={`/t/${teacherId}/mocks/${testId}/review`}
-        />
-      ) : null}
+      {body}
     </section>
   );
 }
