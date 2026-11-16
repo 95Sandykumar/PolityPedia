@@ -49,6 +49,12 @@ export interface ExamLoadOptions {
   topicId: string | null;
   /** The student's saved language, for the exam name in the heading. */
   langMode: LangMode;
+  /**
+   * Ticket 59. True (the default) creates or resumes the sitting, which is the
+   * start of the clock and belongs behind POST /start. False is READ ONLY: the
+   * open sitting, else the latest submitted one, and never an insert.
+   */
+  start?: boolean;
 }
 
 export interface ExamLoadInput {
@@ -118,8 +124,11 @@ function guardAnswerKey(load: ExamLoad): ExamLoad {
  * The exam payload: the questions, the timed sitting, its answers so far, the
  * exam's marking and the heading.
  *
- * The sitting is CREATED (or resumed) by the read, which is what makes opening
- * this route the start of the clock: `deadline_at = now + duration`.
+ * Whether the sitting is CREATED is the caller's choice (ticket 59), made in
+ * the route file through `ExamLoadOptions.start`. GET /load is READ ONLY: it
+ * finds the open sitting, else the latest submitted one. Only POST /start
+ * creates or resumes, which is the start of the clock:
+ * `deadline_at = now + duration`.
  */
 export async function handleExamLoad({
   testId,

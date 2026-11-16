@@ -417,6 +417,11 @@ export interface ExamClient {
    * never inserts, so a page view starts no clock (ticket 59-start-screen).
    */
   findOpenExam(input: { testId: string; topicId: string | null }): Promise<Attempt | null>;
+  /**
+   * The open sitting, else the latest SUBMITTED one, else null. READ ONLY.
+   * The load route uses it, so re-reading after submit never creates a sitting.
+   */
+  findLatestExam(input: { testId: string; topicId: string | null }): Promise<Attempt | null>;
   /** The idempotent upsert, keyed (attempt_id, question_id). No verdict (A1). */
   saveExamAnswer(answer: ExamAnswer): Promise<void>;
   /**

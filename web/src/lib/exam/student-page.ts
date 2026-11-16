@@ -77,7 +77,7 @@ const EMPTY: ExamLoad = {
 export async function readExamLoad(
   session: AuthSession | null,
   testId: string,
-  { topicId, langMode }: ExamLoadOptions,
+  { topicId, langMode, start = true }: ExamLoadOptions,
 ): Promise<ExamLoad> {
   if (!session) return EMPTY;
 
@@ -107,9 +107,16 @@ export async function readExamLoad(
   const marking = markingOf(exam ?? null);
   const heading = practiceHeading(test, exam ?? null, langMode);
 
-  const attempt = await createSupabaseExamClient(clientOptions(session))
-    .openOrStartExam({ testId, topicId, durationMin })
-    .catch(() => null);
+  // `start: false` (the GET load route, ticket 59) is READ ONLY: the open
+  // sitting, else the latest submitted one. It never inserts, so re-reading
+  // after submit cannot spawn a phantom open sitting with a running clock.
+  // Only `start: true` (POST /start) creates or resumes.
+  const examClient = createSupabaseExamClient(clientOptions(session));
+  const attempt = await (
+    start
+      ? examClient.openOrStartExam({ testId, topicId, durationMin })
+      : examClient.findLatestExam({ testId, topicId })
+  ).catch(() => null);
 
   if (!attempt) {
     // Issue 45-keep-money-and-scores. No sitting could be opened or resumed,
@@ -119,7 +126,7 @@ export async function readExamLoad(
     // finished or open sitting never reaches here, because that sitting opens.
     // Only the TEST being archived counts: an archived set does not stop a
     // buyer sitting its other tests.
-    if (test?.archivedAt) {
+    if (start && test?.archivedAt) {
       throw Object.assign(new Error('test archived'), { name: 'TestArchived' });
     }
     return { ...EMPTY, questions: examQuestions(questions, false), marking, heading, durationMin };

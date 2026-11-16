@@ -72,6 +72,10 @@ vi.mock('@/lib/questions/supabase-questions-client', () => ({
 vi.mock('@/lib/exam/supabase-exam-client', () => ({
   createSupabaseExamClient: () => ({
     findOpenExam: async () => db.attempts.find((one) => one.submittedAt === null) ?? null,
+    findLatestExam: async () =>
+      db.attempts.find((one) => one.submittedAt === null) ??
+      db.attempts.filter((one) => one.submittedAt !== null).at(-1) ??
+      null,
     openOrStartExam: async () => {
       const open = db.attempts.find((one) => one.submittedAt === null);
       if (open) return open;
@@ -179,5 +183,43 @@ describe('exam Start', () => {
 
     expect((reply.body as { attempt: Attempt | null }).attempt).toBeNull();
     expect(db.attempts).toHaveLength(0);
+  });
+});
+
+describe('GET load is read only (ticket 59)', () => {
+  const OPTIONS = { topicId: null, langMode: 'en' as const };
+
+  it('after submit it writes nothing and returns the SUBMITTED sitting, revealed', async () => {
+    await start();
+    db.attempts[0] = { ...db.attempts[0], submittedAt: '2026-11-16T11:00:00.000Z', score: 7 };
+
+    const load = await readExamLoad(SESSION, TEST_ID, { ...OPTIONS, start: false });
+
+    expect(db.attempts).toHaveLength(1);
+    expect(load.attempt?.id).toBe(db.attempts[0].id);
+    expect(load.revealed).toBe(true);
+  });
+
+  it('with no sitting it writes nothing and returns no attempt', async () => {
+    const load = await readExamLoad(SESSION, TEST_ID, { ...OPTIONS, start: false });
+
+    expect(db.attempts).toHaveLength(0);
+    expect(load.attempt).toBeNull();
+  });
+
+  it('with an open sitting it returns that one, not a second', async () => {
+    await start();
+
+    const load = await readExamLoad(SESSION, TEST_ID, { ...OPTIONS, start: false });
+
+    expect(db.attempts).toHaveLength(1);
+    expect(load.revealed).toBe(false);
+    expect(load.attempt?.id).toBe(db.attempts[0].id);
+  });
+
+  it('an archived test does not throw on a plain load: only Start refuses', async () => {
+    db.test = { ...db.test, archivedAt: '2026-11-01T00:00:00Z' };
+    const load = await readExamLoad(SESSION, TEST_ID, { ...OPTIONS, start: false });
+    expect(load.attempt).toBeNull();
   });
 });

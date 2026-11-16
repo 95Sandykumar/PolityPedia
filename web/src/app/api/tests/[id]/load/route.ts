@@ -6,14 +6,11 @@
  * drive directly, including the key test of this slice: the payload carries no
  * `correct_idx` and no `teacher_explanation` (F-E5).
  *
- * THIS IS ALSO THE START OF THE CLOCK. The read behind it creates the
- * `attempts` row with `deadline_at = now + duration`, or resumes the open one,
- * so a refresh does not buy the student another hour.
- *
- * GET, and it does write (the sitting). That is deliberate: the exam player
- * re-reads this route after submit to get the review, and a student who shares
- * or re-opens the link must land in the SAME sitting. Resuming is what makes
- * the write idempotent, so a prefetch costs one row at most, not one per tap.
+ * READ ONLY (ticket 59). This route used to create the sitting, and the exam
+ * player re-reads it after submit to get the review, so every submit inserted
+ * a fresh open sitting with a running clock. It now returns the open sitting,
+ * else the latest SUBMITTED one (which is what carries the key for the
+ * review), and writes nothing. The clock starts only at `POST /start`.
  *
  * `no-store`, because the reply is a student's own open sitting and its clock.
  * A cached copy would hand somebody else's paper, or a dead deadline, to the
@@ -35,7 +32,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     query,
     session,
     langMode: mode,
-    load: (testId, options) => readExamLoad(session, testId, options),
+    load: (testId, options) => readExamLoad(session, testId, { ...options, start: false }),
   });
 
   return NextResponse.json(reply.body, {

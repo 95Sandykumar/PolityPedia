@@ -101,6 +101,7 @@ function fakeClient(over: Partial<ExamClient> = {}) {
   const client: ExamClient = {
     isConfigured: () => true,
     findOpenExam: async () => null,
+    findLatestExam: async () => null,
     openOrStartExam: async () => attempt(),
     saveExamAnswer: async (one) => {
       saved.push(one);

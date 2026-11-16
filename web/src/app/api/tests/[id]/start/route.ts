@@ -34,7 +34,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     body,
     session,
     langMode: mode,
-    load: (testId, options) => readExamLoad(session, testId, options),
+    load: (testId, options) => readExamLoad(session, testId, { ...options, start: true }),
   });
 
   return NextResponse.json(reply.body, {

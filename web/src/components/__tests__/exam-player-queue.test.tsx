@@ -146,6 +146,7 @@ function realRoute(
   const examClient: ExamClient = {
     isConfigured: () => true,
     findOpenExam: async () => null,
+    findLatestExam: async () => null,
     openOrStartExam: async () => {
       throw new Error('not used');
     },
