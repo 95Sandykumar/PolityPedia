@@ -2,6 +2,7 @@
 --
 -- ROLLBACK NOTE (read this first). Nothing here is applied to the live
 -- database by this ticket. To undo, in this order:
+--   0. drop index if exists public.attempts_one_open_exam_per_test_idx, public.attempts_one_open_exam_per_paper_idx;
 --   1. drop policy if exists attempt_answers_insert_saved_own on public.attempt_answers;
 --   2. drop policy if exists attempt_answers_update_saved_own on public.attempt_answers;
 --   3. re-run the `create or replace function public.score_attempt` block of
@@ -25,7 +26,7 @@
 -- THE FIX, in two halves.
 --   A. score_attempt() marks (and so counts) only a row whose question the
 --      caller may read, through the one helper `attempt_may_mark()`. Any other
---      row gets is_correct = null and scores nothing.
+--      row is left as it is (NULL for any row a caller planted) and scores nothing.
 --   B. A saved sitting only takes rows for the caller's own saved questions.
 --
 -- Everything else in score_attempt() is the 0018 body, unchanged: the closed
@@ -102,10 +103,27 @@ begin
     return false;
   end if;
 
+  -- The exemption holds only while this sitting is the ONLY open exam of its
+  -- test or paper for the caller. A second open exam (a different topic id
+  -- slipped past 0017's index, which has topic_id in its key) would otherwise
+  -- be a pass to read the key of the first one. With another exam open, the
+  -- row falls through to the ordinary rules below, which refuse it.
   if a_mode = 'exam'
      and (
        (a_test is not null and q_test = a_test)
        or (a_paper is not null and q_paper = a_paper)
+     )
+     and not exists (
+       select 1
+       from public.attempts o
+       where o.user_id = caller
+         and o.mode = 'exam'
+         and o.submitted_at is null
+         and o.id <> for_attempt
+         and (
+           (a_test is not null and o.test_id = a_test)
+           or (a_paper is not null and o.paper_id = a_paper)
+         )
      ) then
     return true;
   end if;
@@ -218,14 +236,20 @@ begin
   -- alone: "marked for later, not answered" is not a wrong answer.
   --
   -- ISSUE 85: a row whose question the caller may not read (a set they did
-  -- not buy, a draft, a test with their exam open) gets NULL, never a
-  -- verdict, and so scores nothing. Without this, an inserted row for any
-  -- question id turned this function into an answer-key oracle.
+  -- not buy, a draft, a test with their exam open) is NOT marked here: it
+  -- keeps the verdict it already has. That is NULL for every row a caller
+  -- could plant, because the 0036 trigger writes a practice verdict only for
+  -- a readable question and refuses any verdict on an exam row, so an
+  -- unreadable row scores nothing. A non-NULL verdict was written by that
+  -- trigger while the question was readable, so keeping it reveals nothing
+  -- new, and a practice sitting whose access lapsed before submit keeps its
+  -- score. Without the gate an inserted row for any question id turned this
+  -- function into an answer-key oracle.
   update public.attempt_answers aa
   set is_correct = case
         when public.attempt_may_mark(aa.attempt_id, aa.question_id)
           then (q.correct_idx = aa.chosen_idx)
-        else null
+        else aa.is_correct
       end
   from public.questions q
   where q.id = aa.question_id
@@ -270,7 +294,7 @@ end;
 $$;
 
 comment on function public.score_attempt(uuid) is
-  'Mark and close one sitting on the SERVER: reads questions.correct_idx itself, marks with the exam''s marks_correct / marks_wrong (F-E6), then sets submitted_at and score once. Marks only rows whose question the caller may read (attempt_may_mark); every other row is left with a NULL verdict and scores nothing. Returns the stored score unchanged when called again, so a retry cannot re-mark a closed sitting. SECURITY DEFINER, so a student never needs to read the answer key (F-E5) and an auto-submit still works after the deadline. Issues 18-exam-mode, 85-score-attempt-key-oracle.';
+  'Mark and close one sitting on the SERVER: reads questions.correct_idx itself, marks with the exam''s marks_correct / marks_wrong (F-E6), then sets submitted_at and score once. Marks only rows whose question the caller may read (attempt_may_mark); every other row keeps the verdict it already has (NULL for a planted row) and so scores nothing. Returns the stored score unchanged when called again, so a retry cannot re-mark a closed sitting. SECURITY DEFINER, so a student never needs to read the answer key (F-E5) and an auto-submit still works after the deadline. Issues 18-exam-mode, 85-score-attempt-key-oracle.';
 
 grant execute on function public.score_attempt(uuid) to authenticated;
 
@@ -359,3 +383,52 @@ comment on policy attempt_answers_insert_saved_own on public.attempt_answers is
 
 comment on policy attempt_answers_update_saved_own on public.attempt_answers is
   'The same rule on a CHANGE, so a seeded row cannot be repointed at a foreign question. Issue 85-score-attempt-key-oracle.';
+
+-- --------------------------------------------------------------------------
+-- C. One open EXAM per test, and per past paper, whatever the topic
+-- --------------------------------------------------------------------------
+-- 0017's attempts_one_open_per_test_idx has topic_id in its key, and topic_id
+-- is a free uuid (no foreign key). So a student with an open exam E1 of a test
+-- could open E2 of the same test with any other topic id. 0030 already says a
+-- topic-only exam locks the key of the WHOLE test ("THE TOPIC IS IGNORED"),
+-- and has_open_exam() counts both, so two open exams are one lock held twice.
+-- 0017's index never covered past papers at all (it says `test_id is not
+-- null`). These two indexes put the topic out of the key and add the paper.
+-- Practice keeps 0017's per-topic rule untouched.
+--
+-- The app reads the newest open sitting before it inserts one (see 0017), so
+-- an honest client never reaches the second insert.
+--
+-- IF THIS BLOCK RAISES: the database already holds two open exam sittings of
+-- one test or paper for one student. Create-index would fail on them anyway,
+-- and closing one would score it, so this migration does neither. Look at the
+-- rows named in the message, decide with the student which sitting stands, and
+-- submit or delete the other (an unsubmitted exam sitting is undeletable by
+-- its student, 0037, so do it as the owner), then run this migration again.
+do $$
+declare
+  dup record;
+begin
+  select user_id, test_id, paper_id, count(*) as n
+    into dup
+  from public.attempts
+  where mode = 'exam' and submitted_at is null
+  group by user_id, test_id, paper_id
+  having count(*) > 1
+  limit 1;
+
+  if found then
+    raise exception
+      '0066: user % holds % open exam sittings of test % / paper %. Submit or delete the extra ones first (see the note above section C), then re-run.',
+      dup.user_id, dup.n, dup.test_id, dup.paper_id;
+  end if;
+end
+$$;
+
+create unique index if not exists attempts_one_open_exam_per_test_idx
+  on public.attempts (user_id, test_id)
+  where mode = 'exam' and submitted_at is null and test_id is not null;
+
+create unique index if not exists attempts_one_open_exam_per_paper_idx
+  on public.attempts (user_id, paper_id)
+  where mode = 'exam' and submitted_at is null and paper_id is not null;

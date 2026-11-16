@@ -12,6 +12,8 @@
  * honest tests at the bottom must pass both before and after the fix: they are
  * what proves scoring is unchanged.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from './db';
 
@@ -229,7 +231,7 @@ describe('0066 attack: score_attempt as a key oracle', () => {
     expect(v[q.locked1]).toBeNull();
   });
 
-  it('a past paper question with the student s open paper exam stays unmarked', async () => {
+  it('a past paper question stays unmarked inside an exam of ANOTHER test while a paper exam is open', async () => {
     await db.asUser(student, (sql) =>
       sql.query(
         `insert into public.attempts (user_id, paper_id, test_id, mode, deadline_at)
@@ -237,12 +239,111 @@ describe('0066 attack: score_attempt as a key oracle', () => {
         [student, paperId],
       ),
     );
-    // a second sitting of a different, free test is how the attacker gets a row in
+    // an exam of a different, free test is how the attacker gets a row in
     const other = await startExam(freeTestId);
     await answer(other, q.paper1, KEY);
 
     await score(other);
     expect((await verdicts(other))[q.paper1]).toBeNull();
+  });
+});
+
+/** An exam sitting with a topic id (a free uuid, no foreign key). */
+function startTopicExam(parent: { test?: string; paper?: string }, topic: string, userId = student) {
+  return db.asUser(userId, async (sql) => {
+    const res = await sql.query<{ id: string }>(
+      `insert into public.attempts (user_id, paper_id, test_id, mode, topic_id, deadline_at)
+       values ($1, $2, $3, 'exam', $4, now() + interval '90 minutes') returning id`,
+      [userId, parent.paper ?? null, parent.test ?? null, topic],
+    );
+    return res.rows[0].id;
+  });
+}
+
+const TOPIC = 'b0000000-0000-4000-8000-0000000000aa';
+
+/**
+ * Run `fn` with the one-open-exam unique indexes of 0066 dropped, then put
+ * them back exactly as they were. Used to prove the SCORING gate on its own,
+ * for a database that already holds two open exams of one test.
+ */
+async function withoutOpenExamIndexes<T>(fn: () => Promise<T>): Promise<T> {
+  const res = await db.admin.query<{ indexname: string; indexdef: string }>(
+    `select indexname, indexdef from pg_indexes
+     where schemaname = 'public' and indexname like 'attempts_one_open_exam_per_%'`,
+  );
+  for (const r of res.rows) await db.admin.query(`drop index public.${r.indexname}`);
+  try {
+    return await fn();
+  } finally {
+    await db.admin.query('delete from public.attempts');
+    for (const r of res.rows) await db.admin.query(r.indexdef);
+  }
+}
+
+describe('0066 attack: a second open exam used as the exemption', () => {
+  it('refuses a second open exam of one test, even with a different topic id', async () => {
+    await startExam(freeTestId); // E1, open
+    await expect(startTopicExam({ test: freeTestId }, TOPIC)).rejects.toThrow();
+    const open = await db.admin.query(
+      `select 1 from public.attempts where mode = 'exam' and submitted_at is null`,
+    );
+    expect(open.rows).toHaveLength(1);
+  });
+
+  it('refuses a second open exam of one past paper, even with a different topic id', async () => {
+    await startTopicExam({ paper: paperId }, TOPIC);
+    await expect(
+      startTopicExam({ paper: paperId }, 'b0000000-0000-4000-8000-0000000000bb'),
+    ).rejects.toThrow();
+  });
+
+  it('a submitted exam does not block the next one', async () => {
+    const first = await startExam(freeTestId);
+    await score(first);
+    await expect(startExam(freeTestId)).resolves.toBeTruthy();
+  });
+
+  it('if two open exams exist anyway, scoring the second marks nothing of the test', async () => {
+    await withoutOpenExamIndexes(async () => {
+      await startExam(freeTestId); // E1, open: the key of this test is locked
+      const e2 = await startTopicExam({ test: freeTestId }, TOPIC);
+      await answer(e2, q.free1, KEY);
+      await answer(e2, q.free2, 0);
+
+      expect(await score(e2)).toBe(0);
+      const v = await verdicts(e2);
+      expect(v[q.free1]).toBeNull();
+      expect(v[q.free2]).toBeNull();
+    });
+  });
+
+  it('if two open exams exist anyway, the same holds for a past paper', async () => {
+    await withoutOpenExamIndexes(async () => {
+      await startTopicExam({ paper: paperId }, TOPIC);
+      const e2 = await startTopicExam({ paper: paperId }, 'b0000000-0000-4000-8000-0000000000bb');
+      await answer(e2, q.paper1, KEY);
+
+      expect(await score(e2)).toBe(0);
+      expect((await verdicts(e2))[q.paper1]).toBeNull();
+    });
+  });
+
+  it('the migration refuses to run over existing duplicate open exams, and names the fix', async () => {
+    const sql = readFileSync(
+      join(__dirname, '..', 'supabase', 'migrations', '0066_score_attempt_key_oracle.sql'),
+      'utf8',
+    );
+    const guard = /\r?\ndo \$\$[\s\S]*?\r?\n\$\$;/.exec(sql.slice(sql.indexOf('-- C. One open EXAM')));
+    expect(guard).not.toBeNull();
+
+    await withoutOpenExamIndexes(async () => {
+      await startExam(freeTestId);
+      await startTopicExam({ test: freeTestId }, TOPIC);
+      await expect(db.admin.query((guard as RegExpExecArray)[0])).rejects.toThrow(/open exam sittings/);
+    });
+    // with no duplicates the same block is silent
+    await expect(db.admin.query((guard as RegExpExecArray)[0])).resolves.toBeTruthy();
   });
 });
 
@@ -308,6 +409,23 @@ describe('0066 honest scoring is unchanged', () => {
       return res.rows[0].id;
     });
     await answer(att, q.locked1, KEY);
+
+    expect(await score(att)).toBe(RIGHT);
+    expect((await verdicts(att))[q.locked1]).toBe(true);
+  });
+
+  it('honest practice whose access lapsed before submit keeps the verdict it was given', async () => {
+    await grantSet('Paid set');
+    const att = await db.asUser(student, async (sql) => {
+      const res = await sql.query<{ id: string }>(
+        `insert into public.attempts (user_id, paper_id, test_id, mode)
+         values ($1, null, $2, 'practice') returning id`,
+        [student, lockedTestId],
+      );
+      return res.rows[0].id;
+    });
+    await answer(att, q.locked1, KEY); // the 0036 trigger marks it while access is valid
+    await db.admin.query('delete from public.set_access');
 
     expect(await score(att)).toBe(RIGHT);
     expect((await verdicts(att))[q.locked1]).toBe(true);
