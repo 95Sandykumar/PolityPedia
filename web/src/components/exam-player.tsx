@@ -54,6 +54,7 @@ import {
   RETRY_MS,
   gridState,
   remainingMs,
+  submitCounts,
   timerLabel,
   timerTone,
   type BrowserExamClient,
@@ -184,6 +185,12 @@ export function ExamPlayer({
   const [gridOpen, setGridOpen] = useState(false);
   const [submitted, setSubmitted] = useState(revealed);
   const [submitting, setSubmitting] = useState(false);
+  /**
+   * Submit asks first (ticket 59). True while the confirm card is up. Only the
+   * student's own tap on Submit opens it: the clock's auto-submit calls
+   * `submit()` directly, because a student who is out of time has no choice.
+   */
+  const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState(false);
   const [finalScore, setFinalScore] = useState<number | null>(revealed ? score : null);
   /** The result page, once the read behind it answers. Null until then. */
@@ -233,6 +240,8 @@ export function ExamPlayer({
   const total = questions.length;
   const question = questions[Math.min(index, Math.max(total - 1, 0))];
   /** The same question with its key, once there is one. Matched by ID. */
+  const counts = useMemo(() => submitCounts(questions, answers), [questions, answers]);
+
   const reviewed = useMemo(
     () => (question ? (keyed?.find((one) => one.id === question.id) ?? null) : null),
     [keyed, question],
@@ -770,6 +779,55 @@ export function ExamPlayer({
         </p>
       ) : null}
 
+      {/* The submit confirm (ticket 59). Three counts, then Confirm or Back.
+          The counts come from the answers on screen, which is what the queue
+          is sending, so they match what is stored once Confirm flushes. */}
+      {confirming && !submitted ? (
+        <div
+          data-testid="exam-confirm"
+          role="alertdialog"
+          aria-label={plain('confirm.title', mode)}
+          className={`${CARD} flex flex-col gap-3`}
+        >
+          <p className="text-base leading-6 font-bold">{plain('confirm.title', mode)}</p>
+          <ul className="flex flex-col gap-1 text-base leading-6 tabular-nums">
+            {(
+              [
+                ['exam-confirm-answered', 'confirm.answered', counts.answered],
+                ['exam-confirm-marked', 'confirm.marked', counts.marked],
+                ['exam-confirm-unanswered', 'confirm.unanswered', counts.unanswered],
+              ] as const
+            ).map(([testId, key, n]) => (
+              <li key={testId} data-testid={testId}>
+                {plain(key, mode).replace(/\{n\}/g, String(n))}
+              </li>
+            ))}
+          </ul>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-testid="exam-confirm-back"
+              onClick={() => setConfirming(false)}
+              className={QUIET}
+            >
+              {plain('confirm.back', mode)}
+            </button>
+            <button
+              type="button"
+              data-testid="exam-confirm-yes"
+              onClick={() => {
+                setConfirming(false);
+                void submit();
+              }}
+              disabled={submitting}
+              className={PRIMARY}
+            >
+              {plain('confirm.yes', mode)}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {/* Sticky bottom action bar (DESIGN.md section 5), with the safe area. */}
       <div
         className="sticky bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-10 -mx-4 grid grid-cols-2 items-stretch gap-2 border-t border-border bg-background px-4 py-2 md:-mx-6 md:px-6"
@@ -821,7 +879,7 @@ export function ExamPlayer({
           <button
             type="button"
             data-testid="exam-submit"
-            onClick={() => void submit()}
+            onClick={() => setConfirming(true)}
             disabled={submitting}
             className={last ? `${PRIMARY} order-4 col-span-2` : `${OUTLINE} order-4`}
           >

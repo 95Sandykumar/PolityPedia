@@ -387,6 +387,7 @@ describe('submit', () => {
     await waitFor(() => expect(queue.pending()).toBe(1));
 
     fireEvent.click(screen.getByTestId('exam-submit'));
+    fireEvent.click(screen.getByTestId('exam-confirm-yes'));
 
     await waitFor(() =>
       expect(screen.getByTestId('exam-save-failed')).toHaveTextContent(
@@ -421,6 +422,7 @@ describe('submit', () => {
     await waitFor(() => expect(queue.pending()).toBe(2));
 
     fireEvent.click(screen.getByTestId('exam-submit'));
+    fireEvent.click(screen.getByTestId('exam-confirm-yes'));
 
     await waitFor(() =>
       expect(screen.getByTestId('exam-save-failed')).toHaveTextContent(
@@ -453,6 +455,7 @@ describe('submit', () => {
     // The net is back by the time the student taps Submit.
     up = true;
     fireEvent.click(screen.getByTestId('exam-submit'));
+    fireEvent.click(screen.getByTestId('exam-confirm-yes'));
 
     await waitFor(() => expect(submitted).toEqual([ATTEMPT]));
     // The answer went BEFORE the submit, which is the whole point.
@@ -612,6 +615,7 @@ describe('auto-submit at the deadline', () => {
     });
 
     fireEvent.click(screen.getByTestId('exam-submit'));
+    fireEvent.click(screen.getByTestId('exam-confirm-yes'));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });

@@ -210,6 +210,28 @@ export function gridState(answer: AttemptAnswer | undefined): GridState {
   return answer.chosenIdx === null ? 'unseen' : 'answered';
 }
 
+/**
+ * The three numbers the submit confirm shows (ticket 59-start-screen-and-submit-confirm).
+ *
+ * Read from the same answers the player holds, so they match what is stored:
+ * `answered` is a question with a chosen option, `marked` is a question
+ * flagged for later (answered or not), and `unanswered` is every question
+ * without a chosen option, so `answered + unanswered` is the whole paper.
+ */
+export function submitCounts(
+  questions: readonly { id: string }[],
+  answers: ReadonlyMap<string, AttemptAnswer>,
+): { answered: number; marked: number; unanswered: number } {
+  let answered = 0;
+  let marked = 0;
+  for (const one of questions) {
+    const answer = answers.get(one.id);
+    if (answer?.chosenIdx !== null && answer?.chosenIdx !== undefined) answered += 1;
+    if (answer?.marked) marked += 1;
+  }
+  return { answered, marked, unanswered: questions.length - answered };
+}
+
 export function gridStates(
   questions: readonly { id: string }[],
   answers: ReadonlyMap<string, AttemptAnswer>,
