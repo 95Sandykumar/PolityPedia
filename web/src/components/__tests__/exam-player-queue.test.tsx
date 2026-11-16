@@ -620,6 +620,74 @@ describe('auto-submit at the deadline', () => {
     expect(queue.pending()).toBe(1);
   });
 
+  // 58b item 3: the 10 second retry exists only while something is held.
+  it('retries a held answer every 10 seconds, then runs no request once it is in', async () => {
+    let up = false;
+    let calls = 0;
+    const { client } = fakeClient({
+      saveAnswer: async () => {
+        calls += 1;
+        if (!up) throw new Error('offline');
+      },
+    });
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage: null,
+      save: (one) => client.saveAnswer(one),
+    });
+    await act(async () => {
+      draw({ deadlineAt: new Date(START + 600_000).toISOString() }, client, queue);
+    });
+
+    fireEvent.click(options()[1]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(calls).toBe(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(calls).toBe(2);
+
+    up = true;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(calls).toBe(3);
+    expect(queue.pending()).toBe(0);
+
+    // Nothing held, so no timer is asking the server anything.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120_000);
+    });
+    expect(calls).toBe(3);
+  });
+
+  it('sends nothing more once the sitting is submitted, even with a refused answer', async () => {
+    const route = realRoute({ refuseAnswers: true });
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage: null,
+      save: (one) => route.client.saveAnswer(one),
+    });
+    await act(async () => {
+      draw({ deadlineAt: new Date(START + 3_000).toISOString() }, route.client, queue);
+    });
+    fireEvent.click(options()[1]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4_000);
+    });
+    expect(route.submitCalls).toBe(1);
+
+    const before = route.answerStatuses.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120_000);
+    });
+    expect(route.answerStatuses.length).toBe(before);
+    expect(route.submitCalls).toBe(1);
+  });
+
   // R1 in the player: a signed-out student keeps the answer on the phone.
   it('keeps a held answer through a 401 and sends it after sign-in', async () => {
     const route = realRoute({ signedIn: false });
