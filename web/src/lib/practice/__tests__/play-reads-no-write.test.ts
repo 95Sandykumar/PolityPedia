@@ -32,6 +32,7 @@ const state: {
   test: MockTest;
   questions: { id: string }[];
   listFails: boolean;
+  openFails: boolean;
 } = {
   open: null,
   writes: 0,
@@ -45,12 +46,19 @@ const state: {
   },
   questions: [],
   listFails: false,
+  openFails: false,
 };
 
 vi.mock('@/lib/attempts/supabase-attempts-client', () => ({
   createSupabaseAttemptsClient: () => ({
-    findOpenForTest: async () => state.open,
-    findOpenForPaper: async () => state.open,
+    findOpenForTest: async () => {
+      if (state.openFails) throw new Error('network');
+      return state.open;
+    },
+    findOpenForPaper: async () => {
+      if (state.openFails) throw new Error('network');
+      return state.open;
+    },
     openOrStartForTest: async () => {
       state.writes += 1;
       return state.open ?? OPEN;
@@ -101,6 +109,7 @@ beforeEach(() => {
   state.writes = 0;
   state.questions = [{ id: 'q1' }, { id: 'q2' }];
   state.listFails = false;
+  state.openFails = false;
   state.test = { ...state.test, archivedAt: undefined };
 });
 
@@ -159,5 +168,28 @@ describe('readPracticeData with start: false', () => {
   it('the default still starts or resumes, as before', async () => {
     await readPracticeData(SESSION, PAPER_ID);
     expect(state.writes).toBe(1);
+  });
+});
+
+describe('a failed open-sitting look-up is an error, not "no sitting" (ticket 59 review)', () => {
+  it('practice flags readFailed', async () => {
+    state.openFails = true;
+    const data = await readMockPracticeData(SESSION, TEST_ID, { ...OPTIONS, start: false });
+
+    expect(data.readFailed).toBe(true);
+    expect(data.attempt).toBeNull();
+  });
+
+  it('a past paper flags readFailed', async () => {
+    state.openFails = true;
+    const data = await readPracticeData(SESSION, PAPER_ID, 'practice', { start: false });
+
+    expect(data.readFailed).toBe(true);
+    expect(data.attempt).toBeNull();
+  });
+
+  it('a clean look-up leaves readFailed false', async () => {
+    const data = await readPracticeData(SESSION, PAPER_ID, 'practice', { start: false });
+    expect(data.readFailed).toBeFalsy();
   });
 });

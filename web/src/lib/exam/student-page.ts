@@ -221,7 +221,7 @@ export async function readExamIntro(
   // A thrown question read is a FAILURE, not a locked test: a locked test
   // answers 200 with zero rows, so only a throw sets this.
   let readFailed = false;
-  const [questions, exams, set, open] = await Promise.all([
+  const [questions, exams, set, lookup] = await Promise.all([
     (
       questionsClient.listForTest?.(testId, topicId, { keys: false }) ?? Promise.resolve([])
     ).catch(() => {
@@ -230,9 +230,11 @@ export async function readExamIntro(
     }),
     readExamCatalogue(session).catch(() => [] as Exam[]),
     test ? mocks.readOne(test.setId).catch(() => null) : Promise.resolve(null),
+    // A look-up that FAILS is an error, not "nothing open" (ticket 59 review):
+    // `{ failed }` is set instead of swallowing it into a null.
     createSupabaseExamClient(clientOptions(session))
       .findOpenExam({ testId, topicId })
-      .catch(() => null),
+      .then((found) => ({ found, failed: false }), () => ({ found: null, failed: true })),
   ]);
 
   const exam = set ? exams.find((one) => one.id === set.examId) : undefined;
@@ -243,7 +245,8 @@ export async function readExamIntro(
     heading: practiceHeading(test, exam ?? null, langMode),
   };
 
-  if (open) return { ...base, state: 'resume' };
+  if (lookup.found) return { ...base, state: 'resume' };
+  if (lookup.failed) return { ...base, state: 'error' };
   if (test?.archivedAt) return { ...base, state: 'archived' };
   if (readFailed) return { ...base, state: 'error' };
   if (questions.length === 0) return { ...base, state: 'locked' };

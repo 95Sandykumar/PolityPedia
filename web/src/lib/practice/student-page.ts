@@ -142,9 +142,14 @@ export async function readMockPracticeData(
   // Ticket 59: a page view only LOOKS for an open sitting (so the screen can
   // say Resume). The Start tap creates it, at `/api/attempts/start`.
   if (!start) {
-    const open = await (
-      client.findOpenForTest?.({ testId, mode, topicId }) ?? Promise.resolve(null)
-    ).catch(() => null);
+    // A look-up that FAILS is an error, not "no sitting open": saying "no
+    // sitting" would offer Start, and "locked" would be a lie.
+    let open = null;
+    try {
+      open = (await client.findOpenForTest?.({ testId, mode, topicId })) ?? null;
+    } catch {
+      readFailed = true;
+    }
     return { questions, attempt: open, answers: [], marking, heading, examOpen: false, archived, readFailed };
   }
 

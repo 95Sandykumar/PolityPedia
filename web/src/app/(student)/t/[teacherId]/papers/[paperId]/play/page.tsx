@@ -61,6 +61,9 @@ export default async function PaperPlayPage({
 
       {!configured ? (
         <EmptyState Icon={ListChecks} text={plain('player.notConfigured', mode)} />
+      ) : practice.attempt === null && practice.readFailed ? (
+        // The open-sitting look-up failed: an error, not "nothing to sit".
+        <EmptyState Icon={ListChecks} text={plain('start.failed', mode)} />
       ) : practice.attempt === null && practice.questions.length === 0 ? (
         // Nothing to sit: no live question and no open sitting.
         <EmptyState Icon={ListChecks} text={plain('player.none', mode)} />

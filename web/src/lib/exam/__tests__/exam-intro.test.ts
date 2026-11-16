@@ -29,7 +29,8 @@ const state: {
   open: unknown;
   starts: number;
   failList: boolean;
-} = { test: null, set: null, questions: [], open: null, starts: 0, failList: false };
+  failOpen: boolean;
+} = { test: null, set: null, questions: [], open: null, starts: 0, failList: false, failOpen: false };
 
 vi.mock('@/lib/mocks/supabase-mocks-client', () => ({
   createSupabaseMocksClient: () => ({
@@ -46,7 +47,10 @@ vi.mock('@/lib/questions/supabase-questions-client', () => ({
 }));
 vi.mock('@/lib/exam/supabase-exam-client', () => ({
   createSupabaseExamClient: () => ({
-    findOpenExam: async () => state.open,
+    findOpenExam: async () => {
+      if (state.failOpen) throw new Error('network');
+      return state.open;
+    },
     openOrStartExam: async () => {
       state.starts += 1;
       return state.open;
@@ -87,6 +91,7 @@ beforeEach(() => {
   state.open = null;
   state.starts = 0;
   state.failList = false;
+  state.failOpen = false;
 });
 
 describe('readExamIntro', () => {
@@ -124,6 +129,11 @@ describe('readExamIntro', () => {
 
   it('says "error", not "locked", when the question read itself fails', async () => {
     state.failList = true;
+    expect((await readExamIntro(SESSION, TEST_ID, OPTIONS)).state).toBe('error');
+  });
+
+  it('says "error" when the open-sitting look-up fails, not "ready"', async () => {
+    state.failOpen = true;
     expect((await readExamIntro(SESSION, TEST_ID, OPTIONS)).state).toBe('error');
   });
 

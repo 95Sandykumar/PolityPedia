@@ -193,3 +193,20 @@ describe('locked and archived wording', () => {
     expect(container.textContent).toContain('यह टेस्ट लॉक है');
   });
 });
+
+describe('a failed open-sitting look-up on the paper page', () => {
+  it('says "Could not start", not "No questions yet" and not a Start button', async () => {
+    readPracticeData.mockResolvedValue({
+      questions: [{ id: 'q1' }],
+      attempt: null,
+      answers: [],
+      readFailed: true,
+    });
+    const { container } = render(
+      await PaperPlayPage({ params: Promise.resolve({ teacherId: TEACHER, paperId: PAPER }) }),
+    );
+
+    expect(container.textContent).toContain('Could not start');
+    expect(screen.queryByTestId('practice-start')).toBeNull();
+  });
+});
