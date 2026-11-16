@@ -38,6 +38,25 @@ import {
   type ExamLoad,
 } from './types';
 
+/**
+ * A request the server answered with a non-2xx status.
+ *
+ * The message stays "the HTTP status and nothing else" (see above). The
+ * number is ALSO on `status`, because the answer queue (issue 58b) must tell
+ * "the server refused this answer for good" (400) from "try again later"
+ * (401 signed out, 502 save failed, a thrown fetch), and a message is the
+ * wrong thing to parse for that.
+ */
+export class ExamRequestError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super('Request failed with status ' + status);
+    this.name = 'ExamRequestError';
+    this.status = status;
+  }
+}
+
 export interface BrowserExamClientOptions {
   testId: string;
   /** Null for the full paper. Carried so a re-load reads the same list. */
@@ -59,7 +78,7 @@ export function createBrowserExamClient({
       body: JSON.stringify(payload),
       // The cookie is httpOnly and same-origin, so nothing is attached here.
     });
-    if (!res.ok) throw new Error('Request failed with status ' + res.status);
+    if (!res.ok) throw new ExamRequestError(res.status);
     return res.json().catch(() => null);
   }
 

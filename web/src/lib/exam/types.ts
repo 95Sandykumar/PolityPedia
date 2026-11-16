@@ -429,4 +429,15 @@ export interface ExamAnswerQueue {
   subscribe(listener: () => void): () => void;
   /** Stop sending. Called on unmount (B6). What is held stays on the phone. */
   stop(): void;
+  /**
+   * Undo `stop()`. Called on mount, so React's StrictMode (mount, cleanup,
+   * mount over the same queue) leaves a queue that still sends (58b).
+   */
+  start(): void;
+  /**
+   * Forget everything held, in memory and on the phone. Called once the
+   * sitting is submitted (58b): the paper is closed, so a held answer can
+   * never be accepted and must not come back on the next page load.
+   */
+  clear(): void;
 }

@@ -136,6 +136,46 @@ function defaultStorage(): QueueStorage | null {
   }
 }
 
+/**
+ * WHICH REPLIES MEAN "THIS ANSWER IS REFUSED FOR GOOD" (ticket 58b, R1).
+ *
+ * Read from `handleExamAnswer` and `refuseCaller` in `exam-route.ts`, which
+ * are the only places the answer route picks a status:
+ *
+ *   200  saved.
+ *   400  `readExamAnswer` rejected the body ("bad request"). The same bytes
+ *        will be rejected again, so retrying is pointless. THE ONLY DROP.
+ *   401  no session ("sign in"). The STUDENT is signed out, the answer is
+ *        fine. HELD: dropping it would cost the student marks for a cookie
+ *        that lapsed for a minute.
+ *   503  Supabase not configured. A server state. HELD.
+ *   502  "save failed". Includes an answer after the deadline, because the
+ *        route turns the Postgres refusal into this. HELD, and the deadline
+ *        case is not solved here: the player's auto-submit does not wait for
+ *        the queue (see `exam-player.tsx`).
+ *
+ * 403, 408 and 429 never come from the route but can come from the edge in
+ * front of it (a firewall, a rate limit, a timeout). All of them describe the
+ * connection or the student, not the answer, so they are HELD too.
+ *
+ * Anything that is not a status at all (a thrown fetch, a dropped signal) is
+ * HELD. A queue that guesses "drop" loses a student's marks, and one that
+ * guesses "hold" only repeats a request every ten seconds.
+ */
+const REFUSED_FOR_GOOD: ReadonlySet<number> = new Set([400]);
+
+/** The HTTP status carried by an error, or null when it has none. */
+function statusOf(cause: unknown): number | null {
+  if (typeof cause !== 'object' || cause === null) return null;
+  const status = (cause as { status?: unknown }).status;
+  return typeof status === 'number' ? status : null;
+}
+
+function isRefusedForGood(cause: unknown): boolean {
+  const status = statusOf(cause);
+  return status !== null && REFUSED_FOR_GOOD.has(status);
+}
+
 export interface ExamAnswerQueueOptions {
   /** The sitting these answers belong to. Also the storage key. */
   attemptId: string;
@@ -170,7 +210,7 @@ export function createExamAnswerQueue({
   const waitingList: ExamAnswer[] = restore();
   /** The send in the air, so two flushes never send one answer twice. */
   let inFlight: Promise<number> | null = null;
-  /** Set by `stop()` on unmount (B6). Storage is left alone on purpose. */
+  /** Set by `stop()` on unmount (B6), cleared by `start()` on mount (58b). */
   let stopped = false;
 
   function restore(): ExamAnswer[] {
@@ -214,10 +254,14 @@ export function createExamAnswerQueue({
       const next = waitingList[0];
       try {
         await save(next);
-      } catch {
+      } catch (cause) {
         // Rule 2: the connection is one thing. Leave this item and the rest of
         // the line alone and wait for the next trigger.
-        break;
+        //
+        // The one exception is an answer the server refused for good (see
+        // REFUSED_FOR_GOOD). The connection worked, the answer is the
+        // problem, so it falls through to be dropped and the line goes on.
+        if (!isRefusedForGood(cause)) break;
       }
       // Found by IDENTITY, not by index: a tap during the await may have
       // replaced this very item, and that newer answer must not be dropped.
@@ -289,6 +333,16 @@ export function createExamAnswerQueue({
 
     stop(): void {
       stopped = true;
+    },
+
+    start(): void {
+      stopped = false;
+    },
+
+    clear(): void {
+      waitingList.length = 0;
+      persist();
+      announce();
     },
   };
 }
