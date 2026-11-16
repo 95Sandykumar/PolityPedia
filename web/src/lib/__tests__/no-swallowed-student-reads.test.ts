@@ -40,6 +40,11 @@ const FILES = [
   'src/lib/practice/student-page.ts',
   'src/lib/saved/student-page.ts',
   'src/lib/set-access/student-page.ts',
+  // Issue 62. Both read with a probe-free `throw` on any non-ok status, and
+  // the one soft read (the question count) reports `questionCountFailed`
+  // instead of returning an empty list. Neither needs an ALLOWED entry.
+  'src/lib/set-facts/reader.ts',
+  'src/lib/purchases/my-purchases.ts',
   'src/lib/videos/page-data.ts',
   'src/lib/posts/server-posts.ts',
   'src/app/(student)/_data/student-ui-data.ts',
