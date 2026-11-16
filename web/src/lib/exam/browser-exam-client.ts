@@ -57,6 +57,33 @@ export class ExamRequestError extends Error {
   }
 }
 
+/**
+ * The Start tap (ticket 59-start-screen-and-submit-confirm): POST our own
+ * start route, which creates the sitting and its clock or resumes the open
+ * one, and hands back the paper WITHOUT the key. Throws `ExamRequestError`, so
+ * the screen can tell an archived test (409) from a plain failure.
+ */
+export async function startExam({
+  testId,
+  topicId = null,
+  fetchImpl,
+}: {
+  testId: string;
+  topicId?: string | null;
+  fetchImpl?: typeof fetch;
+}): Promise<ExamLoad> {
+  const doFetch: typeof fetch = (...args) => (fetchImpl ?? fetch)(...args);
+  const res = await doFetch(`/api/tests/${encodeURIComponent(testId)}/start`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    // "Full paper" is the absence of a filter, so it is left out of the body.
+    body: JSON.stringify(topicId ? { topic: topicId } : {}),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new ExamRequestError(res.status);
+  return (await res.json()) as ExamLoad;
+}
+
 export interface BrowserExamClientOptions {
   testId: string;
   /** Null for the full paper. Carried so a re-load reads the same list. */
