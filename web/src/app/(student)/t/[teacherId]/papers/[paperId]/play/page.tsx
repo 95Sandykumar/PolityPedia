@@ -4,6 +4,12 @@
  *
  * Its own URL, so Back works and a paper can be shared (DESIGN.md section 7).
  *
+ * THIS PAGE ONLY READS (ticket 59-start-screen-and-submit-confirm). It shows a
+ * short intro ("N questions, no timer, answers show as you go") and the
+ * `attempts` row is created when the student taps Start, at
+ * `POST /api/attempts/start`. A sitting already open skips the intro and says
+ * Resume. A page view writes no data.
+ *
  * V8: past papers are FREE, so there is no plan check and no paywall here.
  * What a student gets is the paper's LIVE questions, one at a time, with the
  * result on the same screen (D3).
@@ -16,7 +22,7 @@
  * The whole paper is read in ONE request and handed down as a prop, so the
  * player never waits between questions (DESIGN.md section 10).
  */
-import { PracticePlayer } from '@/components/practice-player';
+import { PracticeStart } from '@/components/practice-start';
 import { BackLink, EmptyState, PageHeader } from '@/components/student-ui';
 import { ListChecks } from 'lucide-react';
 import { readPracticeData, examNameOf } from '@/lib/attempts/student-page';
@@ -35,7 +41,8 @@ export default async function PaperPlayPage({
 
   const [practice, exams, papers] = configured
     ? await Promise.all([
-        readPracticeData(session, paperId),
+        // `start: false`: look for an open sitting, create nothing (ticket 59).
+        readPracticeData(session, paperId, 'practice', { start: false }),
         readExamCatalogue(session),
         readLivePapers(session, teacherId),
       ])
@@ -52,15 +59,21 @@ export default async function PaperPlayPage({
       <BackLink href={`/t/${teacherId}/papers`} mode={mode} labelKey="sui.backToPapers" />
       <PageHeader titleKey="player.title" mode={mode} />
 
-      {/* No keys, or no sitting to write into: say so rather than take answers
-          the player cannot store. */}
-      {configured && practice.attempt ? (
-        <PracticePlayer
+      {!configured ? (
+        <EmptyState Icon={ListChecks} text={plain('player.notConfigured', mode)} />
+      ) : practice.attempt === null && practice.readFailed ? (
+        // The open-sitting look-up failed: an error, not "nothing to sit".
+        <EmptyState Icon={ListChecks} text={plain('start.failed', mode)} />
+      ) : practice.attempt === null && practice.questions.length === 0 ? (
+        // Nothing to sit: no live question and no open sitting.
+        <EmptyState Icon={ListChecks} text={plain('player.none', mode)} />
+      ) : (
+        <PracticeStart
           questions={practice.questions}
-          attemptId={practice.attempt.id}
+          resume={practice.attempt !== null}
+          target={{ testId: null, paperId, topicId: null }}
           mode={mode}
           examName={examName}
-          startedAnswers={practice.answers}
           // Where the result page's "Next test" goes (ticket 56b). The papers
           // list of this teacher: the next paper is the next thing to do, and
           // the student is already inside that teacher's work.
@@ -69,8 +82,6 @@ export default async function PaperPlayPage({
           // of this same paper, which creates no sitting.
           reviewHref={`/t/${teacherId}/papers/${paperId}/review`}
         />
-      ) : (
-        <EmptyState Icon={ListChecks} text={plain('player.notConfigured', mode)} />
       )}
     </section>
   );

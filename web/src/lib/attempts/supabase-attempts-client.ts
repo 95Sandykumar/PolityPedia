@@ -181,6 +181,38 @@ export function createSupabaseAttemptsClient(
       return env() !== null;
     },
 
+    // Ticket 59: the page view asks THESE two, never an open-or-start, so
+    // opening a play URL writes no row. Same filters as the resume reads below.
+    async findOpenForPaper({ paperId, mode }) {
+      if (!UUID_RE.test(paperId)) throw new Error('paper id must be a uuid');
+      const open = await rows<AttemptRow>(
+        ATTEMPTS,
+        `select=${ATTEMPT_COLUMNS}` +
+          `&paper_id=eq.${encodeURIComponent(paperId)}` +
+          `&mode=eq.${encodeURIComponent(mode)}` +
+          '&submitted_at=is.null&order=started_at.desc&limit=1',
+      );
+      return readAttemptRow(open[0]);
+    },
+
+    async findOpenForTest({ testId, mode, topicId = null }) {
+      if (!UUID_RE.test(testId)) throw new Error('test id must be a uuid');
+      if (topicId !== null && !UUID_RE.test(topicId)) {
+        throw new Error('topic id must be a uuid');
+      }
+      const open = await rows<AttemptRow>(
+        ATTEMPTS,
+        `select=${ATTEMPT_COLUMNS}` +
+          `&test_id=eq.${encodeURIComponent(testId)}` +
+          `&mode=eq.${encodeURIComponent(mode)}` +
+          (topicId === null
+            ? '&topic_id=is.null'
+            : `&topic_id=eq.${encodeURIComponent(topicId)}`) +
+          '&submitted_at=is.null&order=started_at.desc&limit=1',
+      );
+      return readAttemptRow(open[0]);
+    },
+
     async openOrStartForPaper({ paperId, mode, topicId = null }) {
       const { url } = required();
       if (!UUID_RE.test(options.userId)) throw new Error('user id must be a uuid');

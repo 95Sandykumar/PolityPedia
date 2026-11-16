@@ -156,6 +156,7 @@ describe('ExamPlayer, the result page', () => {
     );
 
     fireEvent.click(screen.getByTestId('exam-submit'));
+    fireEvent.click(screen.getByTestId('exam-confirm-yes'));
 
     await waitFor(() => {
       expect(screen.getByTestId('attempt-result')).toBeInTheDocument();
@@ -193,6 +194,7 @@ describe('ExamPlayer, the result page', () => {
     );
 
     fireEvent.click(screen.getByTestId('exam-submit'));
+    fireEvent.click(screen.getByTestId('exam-confirm-yes'));
 
     await waitFor(() => {
       expect(screen.getByTestId('exam-score')).toBeInTheDocument();
@@ -257,6 +259,7 @@ describe('ExamPlayer, the result page', () => {
     );
 
     fireEvent.click(screen.getByTestId('exam-submit'));
+    fireEvent.click(screen.getByTestId('exam-confirm-yes'));
 
     await waitFor(() => {
       expect(screen.getByTestId('attempt-result')).toBeInTheDocument();

@@ -417,6 +417,7 @@ describe('QuestionPlayer: the end', () => {
     // There is no next question, so Next is a Finish.
     expect(maybeButton('player.next')).toBeNull();
     fireEvent.click(button('player.finish'));
+    fireEvent.click(screen.getByTestId('player-confirm-yes'));
 
     expect(screen.getByTestId('player-score')).toHaveTextContent('1 / 2');
     await waitFor(() => expect(onFinish).toHaveBeenCalledWith(1));

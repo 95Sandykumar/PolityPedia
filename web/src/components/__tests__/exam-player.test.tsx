@@ -330,8 +330,9 @@ describe('submit', () => {
     // 1 right out of 3 at +4 would be 4 if the browser were marking. The fake
     // server says 7, and 7 is what has to be on screen.
     fireEvent.click(options()[0]);
+    fireEvent.click(screen.getByTestId('exam-submit'));
     await act(async () => {
-      fireEvent.click(screen.getByTestId('exam-submit'));
+      fireEvent.click(screen.getByTestId('exam-confirm-yes'));
     });
 
     expect(submitted).toEqual([ATTEMPT]);
@@ -344,8 +345,9 @@ describe('submit', () => {
 
     expect(container.innerHTML).not.toContain('Article 81');
 
+    fireEvent.click(screen.getByTestId('exam-submit'));
     await act(async () => {
-      fireEvent.click(screen.getByTestId('exam-submit'));
+      fireEvent.click(screen.getByTestId('exam-confirm-yes'));
     });
 
     await waitFor(() => expect(screen.getByTestId('exam-review')).toBeTruthy());
@@ -358,8 +360,9 @@ describe('submit', () => {
 
     // Question 1's right answer is option 0; choose option 2 instead.
     fireEvent.click(options()[2]);
+    fireEvent.click(screen.getByTestId('exam-submit'));
     await act(async () => {
-      fireEvent.click(screen.getByTestId('exam-submit'));
+      fireEvent.click(screen.getByTestId('exam-confirm-yes'));
     });
 
     await waitFor(() => expect(screen.getByTestId('exam-review')).toBeTruthy());
@@ -371,8 +374,9 @@ describe('submit', () => {
     const { client, saved } = fakeClient();
     draw({}, client);
 
+    fireEvent.click(screen.getByTestId('exam-submit'));
     await act(async () => {
-      fireEvent.click(screen.getByTestId('exam-submit'));
+      fireEvent.click(screen.getByTestId('exam-confirm-yes'));
     });
     await waitFor(() => expect(screen.getByTestId('exam-score')).toBeTruthy());
 
@@ -385,8 +389,10 @@ describe('submit', () => {
     const { client, submitted } = fakeClient();
     draw({}, client);
 
+    fireEvent.click(screen.getByTestId('exam-submit'));
     await act(async () => {
-      const button = screen.getByTestId('exam-submit');
+      // Two taps in the same tick on Confirm: the ref latch lets one through.
+      const button = screen.getByTestId('exam-confirm-yes');
       fireEvent.click(button);
       fireEvent.click(button);
     });
@@ -403,8 +409,9 @@ describe('submit', () => {
     });
     draw({}, client);
 
+    fireEvent.click(screen.getByTestId('exam-submit'));
     await act(async () => {
-      fireEvent.click(screen.getByTestId('exam-submit'));
+      fireEvent.click(screen.getByTestId('exam-confirm-yes'));
     });
 
     await waitFor(() =>
@@ -417,8 +424,9 @@ describe('submit', () => {
     const { client } = fakeClient({ load: async () => null });
     draw({}, client);
 
+    fireEvent.click(screen.getByTestId('exam-submit'));
     await act(async () => {
-      fireEvent.click(screen.getByTestId('exam-submit'));
+      fireEvent.click(screen.getByTestId('exam-confirm-yes'));
     });
 
     await waitFor(() => expect(screen.getByTestId('exam-score')).toHaveTextContent('7'));

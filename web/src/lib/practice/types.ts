@@ -206,4 +206,11 @@ export interface MockPracticeData {
    * flag is only how the page says WHY instead of "not set up yet".
    */
   examOpen: boolean;
+  /**
+   * Ticket 59: the TEST is archived, so it takes no new sitting (0041). Only
+   * set by the page-view read (`start: false`). An archived SET does not count.
+   */
+  archived?: boolean;
+  /** Ticket 59: the question read threw, which is not the same as locked. */
+  readFailed?: boolean;
 }

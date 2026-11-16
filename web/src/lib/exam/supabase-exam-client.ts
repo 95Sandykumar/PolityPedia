@@ -92,9 +92,64 @@ export function createSupabaseExamClient(
     return Array.isArray(body) ? (body as T[]) : [];
   }
 
+  /** The open timed sitting of this test and topic, or null. READ ONLY. */
+  async function findOpen(testId: string, topicId: string | null) {
+    const open = await rows<Record<string, unknown>>(
+      ATTEMPTS,
+      `select=${ATTEMPT_COLUMNS}` +
+        `&test_id=eq.${encodeURIComponent(testId)}` +
+        '&mode=eq.exam' +
+        (topicId === null
+          ? '&topic_id=is.null'
+          : `&topic_id=eq.${encodeURIComponent(topicId)}`) +
+        '&submitted_at=is.null&order=started_at.desc&limit=1',
+    );
+    return readAttemptRow(open[0]);
+  }
+
+  /**
+   * The open sitting, else the most recently SUBMITTED one. READ ONLY: this is
+   * what the load route reads, so a load after submit finds the closed sitting
+   * (and the key review can open) instead of inserting a fresh one.
+   */
+  async function findLatest(testId: string, topicId: string | null) {
+    const open = await findOpen(testId, topicId);
+    if (open) return open;
+    const closed = await rows<Record<string, unknown>>(
+      ATTEMPTS,
+      `select=${ATTEMPT_COLUMNS}` +
+        `&test_id=eq.${encodeURIComponent(testId)}` +
+        '&mode=eq.exam' +
+        (topicId === null
+          ? '&topic_id=is.null'
+          : `&topic_id=eq.${encodeURIComponent(topicId)}`) +
+        '&submitted_at=not.is.null&order=submitted_at.desc&limit=1',
+    );
+    return readAttemptRow(closed[0]);
+  }
+
   return {
     isConfigured() {
       return env() !== null;
+    },
+
+    async findLatestExam({ testId, topicId }) {
+      if (!UUID_RE.test(testId)) throw new Error('test id must be a uuid');
+      if (topicId !== null && !UUID_RE.test(topicId)) {
+        throw new Error('topic id must be a uuid');
+      }
+      return findLatest(testId, topicId);
+    },
+
+    // Ticket 59: the page view asks THIS, never `openOrStartExam`, so opening a
+    // test URL writes no row and starts no clock. Same shape checks as the
+    // start, because the ids go into a REST URL.
+    async findOpenExam({ testId, topicId }) {
+      if (!UUID_RE.test(testId)) throw new Error('test id must be a uuid');
+      if (topicId !== null && !UUID_RE.test(topicId)) {
+        throw new Error('topic id must be a uuid');
+      }
+      return findOpen(testId, topicId);
     },
 
     // `durationMin` is still part of the input, because the load route tells
@@ -113,17 +168,7 @@ export function createSupabaseExamClient(
       // would be handed another full hour, and a student who refreshed at
       // 02:00 left would be handed back 90 minutes. The clock has to be the
       // one the sitting started with.
-      const open = await rows<Record<string, unknown>>(
-        ATTEMPTS,
-        `select=${ATTEMPT_COLUMNS}` +
-          `&test_id=eq.${encodeURIComponent(testId)}` +
-          '&mode=eq.exam' +
-          (topicId === null
-            ? '&topic_id=is.null'
-            : `&topic_id=eq.${encodeURIComponent(topicId)}`) +
-          '&submitted_at=is.null&order=started_at.desc&limit=1',
-      );
-      const resumed = readAttemptRow(open[0]);
+      const resumed = await findOpen(testId, topicId);
       if (resumed) return resumed;
 
       const res = await doFetch(`${url}${ATTEMPTS}?select=${ATTEMPT_COLUMNS}`, {
@@ -147,7 +192,16 @@ export function createSupabaseExamClient(
         }),
         cache: 'no-store',
       });
-      if (!res.ok) throw new Error('Supabase exam start failed with status ' + res.status);
+      if (!res.ok) {
+        // TWO TABS RACING Start (ticket 59): the other one inserted first and
+        // `attempts_one_open_per_test_idx` refused this insert. The sitting
+        // exists, so resume IT instead of reporting a failure the screen would
+        // read as "locked". Any other refusal (a locked or archived test) finds
+        // nothing open and keeps throwing.
+        const winner = await findOpen(testId, topicId).catch(() => null);
+        if (winner) return winner;
+        throw new Error('Supabase exam start failed with status ' + res.status);
+      }
 
       const body = (await res.json()) as unknown;
       const first = Array.isArray(body) ? body[0] : body;

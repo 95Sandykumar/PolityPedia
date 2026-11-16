@@ -305,3 +305,116 @@ describe('isConfigured', () => {
     expect(made.isConfigured()).toBe(false);
   });
 });
+
+describe('findOpenExam (ticket 59: a page view writes nothing)', () => {
+  it('returns the open sitting with ONE read and no insert', async () => {
+    const fetchImpl = vi.fn(async () => json([attemptRow()]));
+
+    const open = await client(fetchImpl as unknown as typeof fetch).findOpenExam({
+      testId: TEST,
+      topicId: null,
+    });
+
+    expect(open?.id).toBe(ATTEMPT);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(call(fetchImpl, 0).init.method).toBe('GET');
+    expect(call(fetchImpl, 0).url).toContain('submitted_at=is.null');
+  });
+
+  it('returns null and still sends no insert when nothing is open', async () => {
+    const fetchImpl = vi.fn(async () => json([]));
+
+    const open = await client(fetchImpl as unknown as typeof fetch).findOpenExam({
+      testId: TEST,
+      topicId: TOPIC,
+    });
+
+    expect(open).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(call(fetchImpl, 0).init.method).toBe('GET');
+    expect(call(fetchImpl, 0).url).toContain(`topic_id=eq.${TOPIC}`);
+  });
+});
+
+describe('findLatestExam (ticket 59: the load after submit writes nothing)', () => {
+  it('returns the open sitting first, with one read', async () => {
+    const fetchImpl = vi.fn(async () => json([attemptRow()]));
+
+    const found = await client(fetchImpl as unknown as typeof fetch).findLatestExam({
+      testId: TEST,
+      topicId: null,
+    });
+
+    expect(found?.id).toBe(ATTEMPT);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the latest SUBMITTED sitting and never inserts', async () => {
+    const submitted = attemptRow({ submitted_at: '2026-11-05T10:30:00.000Z', score: 7 });
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json([]))
+      .mockResolvedValueOnce(json([submitted]));
+
+    const found = await client(fetchImpl as unknown as typeof fetch).findLatestExam({
+      testId: TEST,
+      topicId: null,
+    });
+
+    expect(found?.submittedAt).toBe('2026-11-05T10:30:00.000Z');
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(call(fetchImpl, 1).init.method).toBe('GET');
+    expect(call(fetchImpl, 1).url).toContain('submitted_at=not.is.null');
+    expect(call(fetchImpl, 1).url).toContain('order=submitted_at.desc');
+  });
+
+  it('returns null when there is no sitting at all, still with no insert', async () => {
+    const fetchImpl = vi.fn(async () => json([]));
+
+    const found = await client(fetchImpl as unknown as typeof fetch).findLatestExam({
+      testId: TEST,
+      topicId: null,
+    });
+
+    expect(found).toBeNull();
+    for (const [, init] of fetchImpl.mock.calls as unknown as [string, RequestInit][]) {
+      expect(init.method).toBe('GET');
+    }
+  });
+});
+
+describe('openOrStartExam when two tabs race Start (ticket 59)', () => {
+  it('on an insert conflict re-reads the open sitting and resumes it', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json([])) // resume read: nothing yet
+      .mockResolvedValueOnce(json({ code: '23505' }, 409)) // the other tab won the insert
+      .mockResolvedValueOnce(json([attemptRow()])); // the re-read finds theirs
+
+    const attempt = await client(fetchImpl as unknown as typeof fetch).openOrStartExam({
+      testId: TEST,
+      topicId: null,
+      durationMin: 90,
+    });
+
+    expect(attempt.id).toBe(ATTEMPT);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(call(fetchImpl, 2).init.method).toBe('GET');
+  });
+
+  it('still throws when the insert fails and there is nothing open to resume', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json([]))
+      .mockResolvedValueOnce(json({}, 403))
+      .mockResolvedValueOnce(json([]));
+
+    await expect(
+      client(fetchImpl as unknown as typeof fetch).openOrStartExam({
+        testId: TEST,
+        topicId: null,
+        durationMin: 90,
+      }),
+    ).rejects.toThrow('status 403');
+  });
+});
