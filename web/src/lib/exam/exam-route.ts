@@ -161,6 +161,37 @@ export async function handleExamLoad({
 }
 
 /**
+ * The Start action (ticket 59-start-screen-and-submit-confirm).
+ *
+ * A page view writes nothing, so the sitting and its clock begin HERE, on the
+ * student's tap. Same read and same answer-key guard as the load route; what
+ * differs is the verb (POST) and where the topic rides (the body). Creates the
+ * open sitting or resumes it, so a second tap, a double tap and a retry after a
+ * dropped reply all land in the same row with the same deadline.
+ */
+export async function handleExamStart(input: {
+  testId: string;
+  /** The parsed JSON body, or anything at all: only `topic` is read. */
+  body: unknown;
+  session: AuthSession | null;
+  langMode: LangMode;
+  load: ExamLoadInput['load'];
+}): Promise<ExamLoadReply> {
+  const topic =
+    input.body !== null && typeof input.body === 'object'
+      ? (input.body as { topic?: unknown }).topic
+      : undefined;
+
+  return handleExamLoad({
+    testId: input.testId,
+    query: { mode: EXAM_MODE, topic: typeof topic === 'string' ? topic : undefined },
+    session: input.session,
+    langMode: input.langMode,
+    load: input.load,
+  });
+}
+
+/**
  * Store one answer of the caller's own timed sitting.
  *
  * The write is an UPSERT keyed `(attempt_id, question_id)`, so this route is
