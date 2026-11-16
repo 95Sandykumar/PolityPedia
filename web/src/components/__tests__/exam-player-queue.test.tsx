@@ -30,11 +30,15 @@ import {
   examQueueKey,
   type QueueStorage,
 } from '@/lib/exam/exam-answer-queue';
+import { createBrowserExamClient } from '@/lib/exam/browser-exam-client';
+import { handleExamAnswer, handleExamSubmit } from '@/lib/exam/exam-route';
+import type { AuthSession } from '@/lib/auth/types';
 import {
   stripAnswerKey,
   type BrowserExamClient,
   type ExamAnswer,
   type ExamAnswerQueue,
+  type ExamClient,
   type ExamLoad,
 } from '@/lib/exam/types';
 import { markingOf } from '@/lib/practice/types';
@@ -118,6 +122,65 @@ function fakeClient(over: Partial<BrowserExamClient> = {}) {
     ...over,
   };
   return { client, saved, submitted };
+}
+
+/**
+ * The REAL answer, submit and load route logic behind a fake `fetch`.
+ *
+ * Nothing here invents a status: `handleExamAnswer` and `handleExamSubmit`
+ * decide it, so a test that says "the server refused it" is hearing what the
+ * route really says (a 502 for a late answer, a 401 when signed out).
+ */
+function realRoute(opts: { refuseAnswers?: boolean; signedIn?: boolean } = {}) {
+  let signedIn = opts.signedIn ?? true;
+  const answerStatuses: number[] = [];
+  let submitCalls = 0;
+  const session = (): AuthSession | null =>
+    signedIn
+      ? ({ accessToken: 't', refreshToken: 'r', userId: 'u', role: 'student' } as AuthSession)
+      : null;
+  const examClient: ExamClient = {
+    isConfigured: () => true,
+    openOrStartExam: async () => {
+      throw new Error('not used');
+    },
+    saveExamAnswer: async () => {
+      if (opts.refuseAnswers) throw new Error('new row violates row-level security policy');
+    },
+    scoreAttempt: async () => 7,
+  };
+  const reply = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    });
+
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    if (url.endsWith('/answer')) {
+      const out = await handleExamAnswer({ body, session: session(), client: examClient });
+      answerStatuses.push(out.status);
+      return reply(out.status, out.body);
+    }
+    if (url.endsWith('/submit')) {
+      submitCalls += 1;
+      const out = await handleExamSubmit({ body, session: session(), client: examClient });
+      return reply(out.status, out.body);
+    }
+    return reply(200, (await fakeClient().client.load()) ?? {});
+  }) as typeof fetch;
+
+  return {
+    client: createBrowserExamClient({ testId: TEST, fetchImpl }),
+    answerStatuses,
+    get submitCalls() {
+      return submitCalls;
+    },
+    signIn() {
+      signedIn = true;
+    },
+  };
 }
 
 function draw(
@@ -439,6 +502,104 @@ describe('auto-submit at the deadline', () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(tries).toHaveLength(3);
+  });
+
+  // 58b item 1 + R2. The queue holds an answer the server will never take (it
+  // arrived after the deadline). The reply is the REAL one: `handleExamAnswer`
+  // turns the Postgres refusal into a 502, not a 4xx, so the queue cannot drop
+  // it and must not block the close.
+  it('closes the sitting at 0 although a held answer is refused (real 502)', async () => {
+    const route = realRoute({ refuseAnswers: true });
+    const { storage, map } = fakeStorage();
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage,
+      save: (one) => route.client.saveAnswer(one),
+    });
+
+    await act(async () => {
+      draw({ deadlineAt: new Date(START + 3_000).toISOString() }, route.client, queue);
+    });
+
+    fireEvent.click(options()[1]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    // The real route said 502 and the answer is HELD, not dropped.
+    expect(route.answerStatuses).toEqual([502]);
+    expect(queue.pending()).toBe(1);
+    expect(screen.queryByTestId('exam-score')).toBeNull();
+
+    // Time runs out. Auto-submit must not wait for an answer that never goes.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_500);
+    });
+
+    expect(route.submitCalls).toBe(1);
+    // (No `waitFor` here: it never ticks vitest's fake clock.)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByTestId('exam-score')).toHaveTextContent('7');
+    // R2: the closed sitting leaves nothing behind on the phone.
+    expect(queue.pending()).toBe(0);
+    expect(map.has(examQueueKey(ATTEMPT))).toBe(false);
+  });
+
+  it('a manual Submit BEFORE the deadline still refuses over that held answer', async () => {
+    const route = realRoute({ refuseAnswers: true });
+    const { storage } = fakeStorage();
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage,
+      save: (one) => route.client.saveAnswer(one),
+    });
+
+    await act(async () => {
+      draw({ deadlineAt: new Date(START + 60_000).toISOString() }, route.client, queue);
+    });
+    fireEvent.click(options()[1]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    fireEvent.click(screen.getByTestId('exam-submit'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(screen.getByTestId('exam-save-failed')).toHaveTextContent('Could not save 1 answer');
+    expect(route.submitCalls).toBe(0);
+    expect(queue.pending()).toBe(1);
+  });
+
+  // R1 in the player: a signed-out student keeps the answer on the phone.
+  it('keeps a held answer through a 401 and sends it after sign-in', async () => {
+    const route = realRoute({ signedIn: false });
+    const { storage } = fakeStorage();
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage,
+      save: (one) => route.client.saveAnswer(one),
+    });
+
+    await act(async () => {
+      draw({ deadlineAt: new Date(START + 600_000).toISOString() }, route.client, queue);
+    });
+    fireEvent.click(options()[1]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(route.answerStatuses).toEqual([401]);
+    expect(queue.pending()).toBe(1);
+
+    route.signIn();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+
+    expect(route.answerStatuses).toEqual([401, 200]);
+    expect(queue.pending()).toBe(0);
   });
 
   it('stops when the player goes away, so an unmount leaves no timer', async () => {

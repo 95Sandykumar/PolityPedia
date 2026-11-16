@@ -249,7 +249,8 @@ export function ExamPlayer({
    * is a second chance for the screen to flicker.
    */
   const sending = useRef(false);
-  const submit = useCallback(async (): Promise<boolean> => {
+  const submit = useCallback(async (opts: { atDeadline?: boolean } = {}): Promise<boolean> => {
+    const atDeadline = opts.atDeadline === true;
     if (submitted) return true;
     if (sending.current) return false;
     sending.current = true;
@@ -262,9 +263,17 @@ export function ExamPlayer({
        * closed. `score_attempt()` marks whatever rows exist at the moment it
        * runs, so submitting over a held answer would hand the student a score
        * for a paper they did not sit. Better a message they can act on.
+       *
+       * EXCEPT AT THE DEADLINE (ticket 58b). Postgres stops taking answers at
+       * exactly that moment (`0018_exam_mode.sql`) but `score_attempt()` still
+       * works, so an answer held now is one the server will refuse for ever.
+       * Gating the close on it would leave the sitting open and unscored for
+       * good, so the clock's submit tries ONE flush (an answer held only by a
+       * dead signal may still get through) and then closes anyway. The held
+       * answer is lost either way; this only stops it taking the score too.
        */
       const stillHeld = await queue.flush();
-      if (stillHeld > 0) {
+      if (stillHeld > 0 && !atDeadline) {
         setUnsaved(stillHeld);
         sending.current = false;
         return false;
@@ -273,6 +282,9 @@ export function ExamPlayer({
       const got = await client.submit(attemptId);
       setFinalScore(got);
       setSubmitted(true);
+      // The paper is closed, so nothing held can ever be accepted. Clearing it
+      // stops the retry timer and keeps it off the phone for the next load.
+      queue.clear();
       // The key arrives HERE, after the sitting is closed, and only because
       // Postgres now has a `submitted_at`.
       const fresh = await client.load().catch(() => null);
@@ -327,7 +339,8 @@ export function ExamPlayer({
     async function attempt(): Promise<void> {
       if (!alive) return;
       tries += 1;
-      const done = await submit();
+      // The clock's own close: it does not wait for a held answer (58b).
+      const done = await submit({ atDeadline: true });
       // Stop on success, on unmount, and at the bound. Never a loop.
       if (done || !alive || tries >= AUTO_SUBMIT_TRIES) return;
       timer = setTimeout(() => void attempt(), RETRY_MS);
