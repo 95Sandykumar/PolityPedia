@@ -614,3 +614,69 @@ describe('the teacher explanation route', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
+
+/**
+ * One list by question ids (issue 73-practise-saved-session): the questions of a
+ * saved sitting come from many papers and tests, so no one parent fits.
+ *
+ * The same gate as the parent reads. The ids only NARROW what Postgres already
+ * lets the caller read, and the key and the prose come from their own
+ * functions, which refuse by themselves.
+ */
+describe('listByIds', () => {
+  const keysReply = (rows: unknown[]) => json(rows);
+  const OTHER = '77777777-7777-4777-8777-777777777777';
+
+  it('reads only the ids it is given, in one request, with no key by default', async () => {
+    const bare = questionRow();
+    delete (bare as Record<string, unknown>).correct_idx;
+    const fetchImpl = vi.fn(async () => json([bare]));
+    const client = questions(fetchImpl as unknown as typeof fetch);
+
+    const rows = await client.listByIds?.([QUESTION, OTHER]);
+
+    const [url] = fetchImpl.mock.calls[0] as unknown as [string];
+    expect(url).toContain('id=in.(' + QUESTION + ',' + OTHER + ')');
+    expect(url).not.toContain('correct_idx');
+    expect(url).not.toContain('teacher_explanation');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(rows).toHaveLength(1);
+    expect(rows?.[0].correctIdx).toBeNull();
+  });
+
+  it('merges the key in from question_keys() when asked', async () => {
+    const bare = questionRow();
+    delete (bare as Record<string, unknown>).correct_idx;
+    const fetchImpl = vi.fn(async (input: unknown) =>
+      String(input).includes('rpc/question_keys')
+        ? keysReply([{ question_id: QUESTION, correct_idx: 2 }])
+        : json([bare]),
+    );
+    const client = questions(fetchImpl as unknown as typeof fetch);
+
+    const rows = await client.listByIds?.([QUESTION], { keys: true });
+    expect(rows?.[0].correctIdx).toBe(2);
+  });
+
+  it('names the exam refusal ExamKeyLocked', async () => {
+    const bare = questionRow();
+    delete (bare as Record<string, unknown>).correct_idx;
+    const fetchImpl = vi.fn(async (input: unknown) =>
+      String(input).includes('rpc/question_keys') ? json({ code: '42501' }, 403) : json([bare]),
+    );
+    const client = questions(fetchImpl as unknown as typeof fetch);
+
+    await expect(client.listByIds?.([QUESTION], { keys: true })).rejects.toMatchObject({
+      name: 'ExamKeyLocked',
+    });
+  });
+
+  it('drops anything that is not a uuid and makes no request for an empty list', async () => {
+    const fetchImpl = vi.fn(async () => json([]));
+    const client = questions(fetchImpl as unknown as typeof fetch);
+
+    expect(await client.listByIds?.(['x', "1),id=neq.(2"])).toEqual([]);
+    expect(await client.listByIds?.([])).toEqual([]);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});

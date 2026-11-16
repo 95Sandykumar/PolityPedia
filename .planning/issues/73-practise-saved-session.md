@@ -1,6 +1,6 @@
 ---
 id: 73-practise-saved-session
-status: blocked
+status: done
 type: afk
 depends_on: [72-saved-cards-show-answers]
 ---

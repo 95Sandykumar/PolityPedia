@@ -340,6 +340,35 @@ export function createSupabaseResultSource(
     return Array.isArray(body) ? body : [];
   }
 
+  /** The questions a saved sitting was seeded with, newest schema first. */
+  async function readSeededQuestions(attemptId: string): Promise<ResultQuestion[]> {
+    if (!UUID_RE.test(attemptId)) return [];
+
+    const seeded = await rows(
+      ANSWERS,
+      `select=question_id&attempt_id=eq.${encodeURIComponent(attemptId)}` +
+        `&limit=${MAX_QUESTIONS_PER_PAPER}`,
+    );
+    const ids: string[] = [];
+    for (const one of seeded) {
+      const id = text((one as Record<string, unknown> | null)?.question_id);
+      if (id && UUID_RE.test(id)) ids.push(id);
+    }
+    if (ids.length === 0) return [];
+
+    const found = await rows(
+      QUESTIONS,
+      `select=${QUESTION_COLUMNS}&id=in.(${ids.join(',')})` +
+        `&status=eq.live&order=number.asc&limit=${MAX_QUESTIONS_PER_PAPER}`,
+    );
+    const out: ResultQuestion[] = [];
+    for (const one of found) {
+      const read = readResultQuestionRow(one);
+      if (read) out.push(read);
+    }
+    return out;
+  }
+
   return {
     async readAttempt(attemptId: string) {
       if (!UUID_RE.test(attemptId)) return null;
@@ -360,7 +389,11 @@ export function createSupabaseResultSource(
           : attempt.testId !== null
             ? `test_id=eq.${encodeURIComponent(attempt.testId)}`
             : null;
-      if (!parent) return [];
+      // A SAVED sitting (issue 73-practise-saved-session) has no parent. Its
+      // questions are the answer rows `start_saved_session()` seeded, so ask
+      // those which questions they are, then read exactly those. RLS still
+      // decides what comes back, and the key never rides along (0030, 0037).
+      if (!parent) return readSeededQuestions(attempt.id);
 
       const topic =
         attempt.topicId === null

@@ -43,13 +43,15 @@
  * and Remove, Undo and Open all name the question number, so none of them is
  * ever ambiguous.
  */
-import { Bookmark, Check, ChevronDown, ChevronUp, Eye, Trash2, X } from 'lucide-react';
+import { Bookmark, Check, ChevronDown, ChevronUp, Eye, Play, Trash2, X } from 'lucide-react';
 import { ReadError } from '@/components/read-error';
 import { EmptyState } from '@/components/student-ui';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_MODE, labels, plain, type LangMode, type MessageKey } from '@/lib/i18n';
 import { createBrowserSavedClient } from '@/lib/saved/browser-saved-client';
+import { createBrowserSavedSessionClient } from '@/lib/saved-session/browser-session-client';
+import type { BrowserSavedSessionClient } from '@/lib/saved-session/types';
 import {
   EMPTY_SAVED_ANSWERS,
   SAVED_TAGS,
@@ -89,6 +91,10 @@ const EXPAND =
 
 const OPEN =
   'inline-flex min-h-12 items-center gap-2 rounded-[10px] border border-primary px-3 text-sm font-medium text-primary transition-colors duration-100';
+
+/** The one filled button on the page: it starts the sitting (DESIGN.md section 5). */
+const PRACTISE =
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] bg-primary px-4 text-base font-medium text-primary-foreground transition-transform duration-100 disabled:opacity-50';
 
 const BADGE =
   'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium';
@@ -174,10 +180,19 @@ export function SavedList({
   answers = EMPTY_SAVED_ANSWERS,
   mode = DEFAULT_MODE,
   failed = false,
+  sessionClient,
+  onStarted = (href: string) => window.location.assign(href),
 }: {
   /** Read on the server, newest first, so the first paint is the real list. */
   items: readonly SavedItem[];
   client?: BrowserSavedClient;
+  /**
+   * Starts "Practise these" (issue 73). Left out, the real one posts to our own
+   * route. A tap starts it; showing the list never does.
+   */
+  sessionClient?: BrowserSavedSessionClient;
+  /** Where to go once the sitting exists. Tests pass a spy. */
+  onStarted?: (href: string) => void;
   /**
    * The key and the prose the student is ALLOWED, read on the server
    * (issue 72). Left out, nothing is revealed, which is the safe default.
@@ -194,6 +209,10 @@ export function SavedList({
 }) {
   const fallback = useMemo(() => createBrowserSavedClient(), []);
   const saved = client ?? fallback;
+  const sessionFallback = useMemo(() => createBrowserSavedSessionClient(), []);
+  const sessions = sessionClient ?? sessionFallback;
+  /** idle, a start in flight, nothing to practise, or the call failed. */
+  const [practise, setPractise] = useState<'idle' | 'starting' | 'none' | 'failed'>('idle');
 
   /** Null is "no chip picked", which shows both tags (F-E8). */
   const [picked, setPicked] = useState<SavedTag | null>(null);
@@ -229,6 +248,31 @@ export function SavedList({
 
   const live = items.filter((one) => !gone.has(keyOf(one)));
   const shown = filterSaved(live, picked);
+
+  /**
+   * The Start tap. One sitting per tap: the button is off while the call is in
+   * flight, so a double tap cannot open two (the ref covers the gap before
+   * React re-renders the disabled button).
+   */
+  const starting = useRef(false);
+  async function startPractise(tag: SavedTag): Promise<void> {
+    if (starting.current) return;
+    starting.current = true;
+    setPractise('starting');
+    try {
+      const href = await sessions.start(tag);
+      if (href === null) {
+        setPractise('none');
+        return;
+      }
+      // Left on 'starting' while the browser navigates, so the button stays off.
+      onStarted(href);
+    } catch {
+      setPractise('failed');
+    } finally {
+      starting.current = false;
+    }
+  }
 
   function toggle(item: SavedItem): void {
     const key = keyOf(item);
@@ -327,7 +371,10 @@ export function SavedList({
               aria-pressed={on}
               // Tapping the chip that is on clears the filter, so both tags
               // come back without a third "All" chip taking a nav slot.
-              onClick={() => setPicked(on ? null : tag)}
+              onClick={() => {
+                setPicked(on ? null : tag);
+                setPractise('idle');
+              }}
               className={`${CHIP} ${on ? CHIP_ON : CHIP_OFF}`}
             >
               {tag === 'wrong' ? (
@@ -347,6 +394,32 @@ export function SavedList({
           );
         })}
       </div>
+
+      {/* "Practise these": only for a picked tag with something in it. */}
+      {picked !== null && countByTag(live, picked) > 0 ? (
+        <div className="flex flex-col gap-1">
+          <button
+            type="button"
+            data-testid="saved-practise"
+            disabled={practise === 'starting'}
+            onClick={() => void startPractise(picked)}
+            className={`${PRACTISE} hover:scale-[1.02] motion-reduce:hover:scale-100`}
+          >
+            <Play aria-hidden="true" className="size-5" strokeWidth={2} />
+            {plain('saved.practise', mode)}
+          </button>
+          {practise === 'none' ? (
+            <p data-testid="saved-practise-none" role="status" className="text-sm text-muted-foreground">
+              {plain('saved.practiseNone', mode)}
+            </p>
+          ) : null}
+          {practise === 'failed' ? (
+            <p data-testid="saved-practise-failed" role="alert" className="text-sm text-wrong">
+              {plain('saved.practiseFailed', mode)}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {removeFailed ? (
         <p data-testid="saved-failed" role="alert" className="text-sm text-wrong">
