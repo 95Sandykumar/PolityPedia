@@ -41,3 +41,5 @@ No invite links with expiry (teacher ticket 51). No approval flow.
 <!-- ralph 2026-11-10T15:21:27.043Z: no new commit -- slice unfinished -->
 
 <!-- ralph 2026-11-14T19:54:19.791Z: hit the 60-turn cap before committing -- slice too big, split it -->
+
+<!-- 2026-11-16 session: held from Ralph, built by a builder agent in session (Boss chose A). 58b was never built with R1 R2. -->

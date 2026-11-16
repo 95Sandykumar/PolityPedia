@@ -37,3 +37,5 @@ No due dates or intervals (ticket 74).
 <!-- ralph 2026-11-10T16:25:48.919Z: upstream 72-saved-cards-show-answers blocked -->
 
 <!-- ralph 2026-11-14T19:55:23.790Z: no new commit -- slice unfinished -->
+
+<!-- 2026-11-16 session: held from Ralph, built by a builder agent in session (Boss chose A). 58b was never built with R1 R2. -->

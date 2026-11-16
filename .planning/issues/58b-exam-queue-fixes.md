@@ -1,6 +1,6 @@
 ---
 id: 58b-exam-queue-fixes
-status: done
+status: blocked
 type: afk
 depends_on: [58-exam-answer-queue]
 ---
@@ -41,3 +41,5 @@ No migration. No new i18n unless a message is truly needed. 3 files at most plus
 - Work order (commit after each step): 1) 4xx drop plus test, 2) deadline path plus test, 3) StrictMode plus test, 4) timer check, 5) full checks.
 
 <!-- ralph 2026-11-14T19:01:38.001Z: stuck: already done on unmerged ralph/night-2026-11-14-69924 -- committed + tests pass -- merge it to advance the board -->
+
+<!-- 2026-11-16 session: held from Ralph, built by a builder agent in session (Boss chose A). 58b was never built with R1 R2. -->
