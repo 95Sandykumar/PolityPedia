@@ -22,7 +22,14 @@
  * reaches the browser.
  */
 import type { AuthSession } from '@/lib/auth/types';
-import { readAnswerUpsert, readAttemptSubmit, type AttemptsClient } from './types';
+import {
+  readAnswerUpsert,
+  readAttemptStart,
+  readAttemptSubmit,
+  type Attempt,
+  type AttemptAnswer,
+  type AttemptsClient,
+} from './types';
 
 export interface AttemptsRouteInput {
   /** The parsed JSON body, or anything at all: it is validated here. */
@@ -41,7 +48,7 @@ export interface AttemptsRouteReply {
 function refuseCaller(
   session: AuthSession | null,
   client: AttemptsClient,
-): AttemptsRouteReply | null {
+): { status: number; body: { error: string } } | null {
   if (!session) return { status: 401, body: { error: 'sign in' } };
   if (!client.isConfigured()) return { status: 503, body: { error: 'not configured' } };
   return null;
@@ -73,6 +80,54 @@ export async function handleSaveAnswer({
   } catch {
     // Fixed message: the thrown error may quote a policy.
     return { status: 502, body: { error: 'save failed' } };
+  }
+}
+
+export interface StartAttemptReply {
+  status: number;
+  body: { attempt: Attempt; answers: [string, AttemptAnswer][] } | { error: string };
+}
+
+/**
+ * The Start tap of practice and past-paper play (ticket 59-start-screen).
+ *
+ * A page view writes nothing; the sitting is created HERE, or resumed when one
+ * is open, so a second tap lands in the same row and gets back what is
+ * already answered. Practice only: an exam has a clock and its own route. The
+ * owner comes from the session, and `attempts_mock_needs_access` and
+ * `attempts_no_new_on_archived` still refuse a locked or archived test inside
+ * Postgres; that refusal is a fixed word here.
+ */
+export async function handleStartAttempt({
+  body,
+  session,
+  client,
+}: AttemptsRouteInput): Promise<StartAttemptReply> {
+  const refused = refuseCaller(session, client);
+  if (refused) return refused;
+
+  const start = readAttemptStart(body);
+  if (!start) return { status: 400, body: { error: 'bad request' } };
+
+  try {
+    const attempt =
+      start.testId !== null
+        ? await client.openOrStartForTest?.({
+            testId: start.testId,
+            mode: 'practice',
+            topicId: start.topicId,
+          })
+        : await client.openOrStartForPaper({
+            paperId: start.paperId as string,
+            mode: 'practice',
+            topicId: start.topicId,
+          });
+    if (!attempt) return { status: 502, body: { error: 'start failed' } };
+
+    const answers = await client.listAnswers(attempt.id).catch(() => new Map());
+    return { status: 200, body: { attempt, answers: [...answers.entries()] } };
+  } catch {
+    return { status: 502, body: { error: 'start failed' } };
   }
 }
 
