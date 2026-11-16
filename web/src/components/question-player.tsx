@@ -29,6 +29,8 @@
  */
 import { Bookmark, BookmarkCheck, Check, Eye, ListChecks, Sparkles, WifiOff, X } from 'lucide-react';
 import { EmptyState } from '@/components/student-ui';
+import { SubmitConfirm } from '@/components/submit-confirm';
+import { submitCounts } from '@/lib/exam/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AttemptResultPanel } from '@/components/attempt-result';
 import { RevisionPanel } from '@/components/revision-panel';
@@ -168,6 +170,8 @@ export function QuestionPlayer({
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [revisionAsked, setRevisionAsked] = useState(false);
   const [finished, setFinished] = useState(false);
+  /** Finish asks first (ticket 59). True while the confirm card is up. */
+  const [confirming, setConfirming] = useState(false);
   /**
    * True once the submit POST has SETTLED well (56c). `finished` is not enough:
    * it goes true the moment Finish is tapped, while the POST is still in
@@ -506,6 +510,20 @@ export function QuestionPlayer({
         ) : null}
       </div>
 
+      {/* The finish confirm (ticket 59): counts, then Confirm or Back. */}
+      {confirming && !finished ? (
+        <SubmitConfirm
+          counts={submitCounts(questions, answers)}
+          mode={mode}
+          testId="player-confirm"
+          onBack={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false);
+            finish();
+          }}
+        />
+      ) : null}
+
       {/* Sticky bottom action bar (DESIGN.md section 5), with the safe area. */}
       <div
         className="sticky bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-10 -mx-4 grid grid-cols-2 items-stretch gap-2 border-t border-border bg-background px-4 py-2 md:-mx-6 md:px-6"
@@ -571,7 +589,12 @@ export function QuestionPlayer({
               </p>
             )
           ) : (
-            <button type="button" onClick={finish} className={`${PRIMARY} order-2`}>
+            <button
+              type="button"
+              data-testid="player-finish"
+              onClick={() => setConfirming(true)}
+              className={`${PRIMARY} order-2`}
+            >
               {plain('player.finish', mode)}
             </button>
           )

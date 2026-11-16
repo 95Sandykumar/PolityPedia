@@ -48,6 +48,7 @@ import {
   type AttemptAnswer,
   type AttemptResult,
 } from '@/lib/attempts/types';
+import { SubmitConfirm } from '@/components/submit-confirm';
 import { createExamAnswerQueue } from '@/lib/exam/exam-answer-queue';
 import {
   AUTO_SUBMIT_TRIES,
@@ -807,49 +808,17 @@ export function ExamPlayer({
           The counts come from the answers on screen, which is what the queue
           is sending, so they match what is stored once Confirm flushes. */}
       {confirming && !submitted ? (
-        <div
-          data-testid="exam-confirm"
-          role="alertdialog"
-          aria-label={plain('confirm.title', mode)}
-          className={`${CARD} flex flex-col gap-3`}
-        >
-          <p className="text-base leading-6 font-bold">{plain('confirm.title', mode)}</p>
-          <ul className="flex flex-col gap-1 text-base leading-6 tabular-nums">
-            {(
-              [
-                ['exam-confirm-answered', 'confirm.answered', counts.answered],
-                ['exam-confirm-marked', 'confirm.marked', counts.marked],
-                ['exam-confirm-unanswered', 'confirm.unanswered', counts.unanswered],
-              ] as const
-            ).map(([testId, key, n]) => (
-              <li key={testId} data-testid={testId}>
-                {plain(key, mode).replace(/\{n\}/g, String(n))}
-              </li>
-            ))}
-          </ul>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              data-testid="exam-confirm-back"
-              onClick={() => setConfirming(false)}
-              className={QUIET}
-            >
-              {plain('confirm.back', mode)}
-            </button>
-            <button
-              type="button"
-              data-testid="exam-confirm-yes"
-              onClick={() => {
-                setConfirming(false);
-                void submit();
-              }}
-              disabled={submitting}
-              className={PRIMARY}
-            >
-              {plain('confirm.yes', mode)}
-            </button>
-          </div>
-        </div>
+        <SubmitConfirm
+          counts={counts}
+          mode={mode}
+          testId="exam-confirm"
+          busy={submitting}
+          onBack={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false);
+            void submit();
+          }}
+        />
       ) : null}
 
       {/* Sticky bottom action bar (DESIGN.md section 5), with the safe area. */}
