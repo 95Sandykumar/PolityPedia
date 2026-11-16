@@ -94,6 +94,21 @@ export function normalizeJoinCode(raw: unknown): string | null {
   return JOIN_CODE_RE.test(clean) ? clean : null;
 }
 
+/**
+ * The join code out of the `[code]` path segment, or null.
+ *
+ * `decodeURIComponent` throws on a broken escape such as `%E0%A4%A`, and a
+ * link comes from a chat message, so a throw would be a 500 on a teacher's
+ * link. A segment that does not decode is not a code.
+ */
+export function joinCodeFromSegment(segment: string): string | null {
+  try {
+    return normalizeJoinCode(decodeURIComponent(segment));
+  } catch {
+    return null;
+  }
+}
+
 /** The page a join link points at. V2: "Student joins by link or code". */
 export function joinPath(code: string): string {
   const clean = normalizeJoinCode(code) ?? '';
