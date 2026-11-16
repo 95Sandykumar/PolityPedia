@@ -142,6 +142,7 @@ function realRoute(opts: { refuseAnswers?: boolean; signedIn?: boolean } = {}) {
       : null;
   const examClient: ExamClient = {
     isConfigured: () => true,
+    findOpenExam: async () => null,
     openOrStartExam: async () => {
       throw new Error('not used');
     },

@@ -40,7 +40,13 @@ import type { Question } from '@/lib/questions/types';
 import { DEFAULT_MARKING, markingOf, practiceHeading } from '@/lib/practice/types';
 import { readExamCatalogue } from '@/lib/teacher-exams/teacher-page';
 import type { ExamLoadOptions } from './exam-route';
-import { DEFAULT_DURATION_MIN, examQuestions, readDurationMin, type ExamLoad } from './types';
+import {
+  DEFAULT_DURATION_MIN,
+  examQuestions,
+  readDurationMin,
+  type ExamIntro,
+  type ExamLoad,
+} from './types';
 
 function clientOptions(session: AuthSession | null) {
   return {
@@ -166,4 +172,66 @@ export async function readExamLoad(
     durationMin,
     revealed,
   };
+}
+
+/**
+ * The START SCREEN's read (ticket 59-start-screen-and-submit-confirm).
+ *
+ * A page view must not write data, so this read NEVER calls
+ * `openOrStartExam`: it only asks whether a sitting is already open. The clock
+ * starts when the student taps Start, which posts to `/api/tests/<id>/start`
+ * and runs `readExamLoad`.
+ *
+ * The questions are counted here and thrown away: their text does not travel to
+ * the browser until Start, so the paper cannot be read before the clock runs.
+ *
+ * Order of the verdicts: an open sitting always wins (Resume), then an
+ * archived TEST (0041 refuses new sittings; an archived set does not stop a
+ * buyer), then no readable question (a locked test hands a student zero rows).
+ */
+export async function readExamIntro(
+  session: AuthSession | null,
+  testId: string,
+  { topicId, langMode }: ExamLoadOptions,
+): Promise<ExamIntro> {
+  if (!session) {
+    return {
+      state: 'unconfigured',
+      questionCount: 0,
+      durationMin: DEFAULT_DURATION_MIN,
+      marking: DEFAULT_MARKING,
+      heading: '',
+    };
+  }
+
+  const mocks = createSupabaseMocksClient(clientOptions(session));
+  const test = await (mocks.readTest?.(testId) ?? Promise.resolve(null)).catch(
+    () => null as MockTest | null,
+  );
+  const durationMin = readDurationMin(test?.durationMin ?? DEFAULT_DURATION_MIN);
+
+  const questionsClient = createSupabaseQuestionsClient(clientOptions(session));
+  const [questions, exams, set, open] = await Promise.all([
+    (
+      questionsClient.listForTest?.(testId, topicId, { keys: false }) ?? Promise.resolve([])
+    ).catch(() => [] as Question[]),
+    readExamCatalogue(session).catch(() => [] as Exam[]),
+    test ? mocks.readOne(test.setId).catch(() => null) : Promise.resolve(null),
+    createSupabaseExamClient(clientOptions(session))
+      .findOpenExam({ testId, topicId })
+      .catch(() => null),
+  ]);
+
+  const exam = set ? exams.find((one) => one.id === set.examId) : undefined;
+  const base = {
+    questionCount: questions.length,
+    durationMin,
+    marking: markingOf(exam ?? null),
+    heading: practiceHeading(test, exam ?? null, langMode),
+  };
+
+  if (open) return { ...base, state: 'resume' };
+  if (test?.archivedAt) return { ...base, state: 'archived' };
+  if (questions.length === 0) return { ...base, state: 'locked' };
+  return { ...base, state: 'ready' };
 }

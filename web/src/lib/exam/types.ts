@@ -319,6 +319,24 @@ export interface ExamLoad {
 }
 
 /**
+ * What the exam START SCREEN needs (ticket 59-start-screen-and-submit-confirm).
+ *
+ * Built by a READ ONLY server read: no sitting exists yet, so there is no
+ * clock and no question text on the page, only how many questions and how
+ * long. `resume` means a sitting is already open, so the screen skips the
+ * intro and offers Resume.
+ */
+export type ExamIntroState = 'ready' | 'resume' | 'locked' | 'archived' | 'unconfigured';
+
+export interface ExamIntro {
+  state: ExamIntroState;
+  questionCount: number;
+  durationMin: number;
+  marking: Marking;
+  heading: string;
+}
+
+/**
  * GET our own load route.
  *
  * `mode=exam` is always written out, even though the route could default to
@@ -366,6 +384,11 @@ export interface ExamClient {
     topicId: string | null;
     durationMin: number;
   }): Promise<Attempt>;
+  /**
+   * The open timed sitting for this test and topic, or null. READ ONLY: it
+   * never inserts, so a page view starts no clock (ticket 59-start-screen).
+   */
+  findOpenExam(input: { testId: string; topicId: string | null }): Promise<Attempt | null>;
   /** The idempotent upsert, keyed (attempt_id, question_id). No verdict (A1). */
   saveExamAnswer(answer: ExamAnswer): Promise<void>;
   /**

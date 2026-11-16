@@ -305,3 +305,33 @@ describe('isConfigured', () => {
     expect(made.isConfigured()).toBe(false);
   });
 });
+
+describe('findOpenExam (ticket 59: a page view writes nothing)', () => {
+  it('returns the open sitting with ONE read and no insert', async () => {
+    const fetchImpl = vi.fn(async () => json([attemptRow()]));
+
+    const open = await client(fetchImpl as unknown as typeof fetch).findOpenExam({
+      testId: TEST,
+      topicId: null,
+    });
+
+    expect(open?.id).toBe(ATTEMPT);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(call(fetchImpl, 0).init.method).toBe('GET');
+    expect(call(fetchImpl, 0).url).toContain('submitted_at=is.null');
+  });
+
+  it('returns null and still sends no insert when nothing is open', async () => {
+    const fetchImpl = vi.fn(async () => json([]));
+
+    const open = await client(fetchImpl as unknown as typeof fetch).findOpenExam({
+      testId: TEST,
+      topicId: TOPIC,
+    });
+
+    expect(open).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(call(fetchImpl, 0).init.method).toBe('GET');
+    expect(call(fetchImpl, 0).url).toContain(`topic_id=eq.${TOPIC}`);
+  });
+});

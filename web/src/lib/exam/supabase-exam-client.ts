@@ -92,9 +92,35 @@ export function createSupabaseExamClient(
     return Array.isArray(body) ? (body as T[]) : [];
   }
 
+  /** The open timed sitting of this test and topic, or null. READ ONLY. */
+  async function findOpen(testId: string, topicId: string | null) {
+    const open = await rows<Record<string, unknown>>(
+      ATTEMPTS,
+      `select=${ATTEMPT_COLUMNS}` +
+        `&test_id=eq.${encodeURIComponent(testId)}` +
+        '&mode=eq.exam' +
+        (topicId === null
+          ? '&topic_id=is.null'
+          : `&topic_id=eq.${encodeURIComponent(topicId)}`) +
+        '&submitted_at=is.null&order=started_at.desc&limit=1',
+    );
+    return readAttemptRow(open[0]);
+  }
+
   return {
     isConfigured() {
       return env() !== null;
+    },
+
+    // Ticket 59: the page view asks THIS, never `openOrStartExam`, so opening a
+    // test URL writes no row and starts no clock. Same shape checks as the
+    // start, because the ids go into a REST URL.
+    async findOpenExam({ testId, topicId }) {
+      if (!UUID_RE.test(testId)) throw new Error('test id must be a uuid');
+      if (topicId !== null && !UUID_RE.test(topicId)) {
+        throw new Error('topic id must be a uuid');
+      }
+      return findOpen(testId, topicId);
     },
 
     // `durationMin` is still part of the input, because the load route tells
@@ -113,17 +139,7 @@ export function createSupabaseExamClient(
       // would be handed another full hour, and a student who refreshed at
       // 02:00 left would be handed back 90 minutes. The clock has to be the
       // one the sitting started with.
-      const open = await rows<Record<string, unknown>>(
-        ATTEMPTS,
-        `select=${ATTEMPT_COLUMNS}` +
-          `&test_id=eq.${encodeURIComponent(testId)}` +
-          '&mode=eq.exam' +
-          (topicId === null
-            ? '&topic_id=is.null'
-            : `&topic_id=eq.${encodeURIComponent(topicId)}`) +
-          '&submitted_at=is.null&order=started_at.desc&limit=1',
-      );
-      const resumed = readAttemptRow(open[0]);
+      const resumed = await findOpen(testId, topicId);
       if (resumed) return resumed;
 
       const res = await doFetch(`${url}${ATTEMPTS}?select=${ATTEMPT_COLUMNS}`, {
