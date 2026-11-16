@@ -21,7 +21,7 @@
  * plans) and Session (sign out). The e-mail comes out of the student's own
  * access token, read on the server; it is shown and never used for anything.
  */
-import { ChevronRight, CreditCard, Languages, LogOut, UserRound } from 'lucide-react';
+import { ChevronRight, CreditCard, Languages, LogOut, ReceiptText, UserRound } from 'lucide-react';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { InstallApp } from '@/components/install-app';
@@ -113,6 +113,26 @@ export default async function MePage() {
           </span>
           <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
         </Link>
+
+        {/* Issue 62: the receipt list. Only for somebody who is signed in. */}
+        {session ? (
+          <Link
+            href="/me/purchases"
+            prefetch={false}
+            className={`${CARD} flex min-h-16 items-center gap-3 p-3 transition-colors duration-100`}
+          >
+            <IconChip Icon={ReceiptText} />
+            <span className="flex min-w-0 grow flex-col">
+              <span className="text-base leading-6 font-medium">
+                <Lines keyName="purchases.title" mode={mode} />
+              </span>
+              <span className="text-sm leading-5 text-muted-foreground">
+                {plain('purchases.hint', mode)}
+              </span>
+            </span>
+            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+          </Link>
+        ) : null}
 
         {/* Issue 78-installable-app: renders only when the browser offers install (or the iOS hint). */}
         <InstallApp mode={mode} />
