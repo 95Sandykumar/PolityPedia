@@ -30,11 +30,10 @@ import {
   readReconcileServiceEnv,
 } from '@/lib/ledger/supabase-reconcile-store';
 import type { ReconcileAlertInput } from '@/lib/ledger/types';
+import { READ_ALERT_KIND, READ_ALERT_PREFIX } from './read-alert-subject';
 
 export const READ_ALERT_WINDOW_MS = 10 * 60 * 1000;
-/** Every read-failure subject starts with this. The alerts page keys on it. */
-export const READ_ALERT_PREFIX = 'read_failed:';
-export const READ_ALERT_KIND = 'bad_event' as const;
+export { READ_ALERT_KIND, READ_ALERT_PREFIX };
 
 /** The slice of the reconcile store this file writes through. */
 export interface ReadAlertStore {
