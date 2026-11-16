@@ -81,4 +81,35 @@ describe('readWithProbe reports failures', () => {
     expect(result.ok).toBe(false);
     expect(report).not.toHaveBeenCalled();
   });
+
+  it('returns without waiting for a slow alert (fire and forget)', async () => {
+    let release: () => void = () => {};
+    const slow = new Promise<'written'>((resolve) => {
+      release = () => resolve('written');
+    });
+    const report = vi.fn(() => slow);
+
+    const result = await readWithProbe(
+      (f) => swallow(f, 'https://db.test/rest/v1/papers'),
+      async () => new Response('{}', { status: 400 }),
+      report,
+    );
+
+    expect(result).toEqual({ ok: false });
+    expect(report).toHaveBeenCalledTimes(1);
+    release();
+  });
+
+  it('a slow alert that later rejects does not become an unhandled rejection', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    await readWithProbe(
+      (f) => swallow(f, 'https://db.test/rest/v1/papers'),
+      async () => new Response('{}', { status: 400 }),
+      () => new Promise((_, reject) => setTimeout(() => reject(new Error('late')), 5)),
+    );
+    await new Promise((r) => setTimeout(r, 30));
+    process.off('unhandledRejection', unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
 });

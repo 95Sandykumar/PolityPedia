@@ -16,6 +16,7 @@
  * Nothing here reads `fetch`, env or Supabase at import time, so the build
  * still works with no environment variables (web/CLAUDE.md).
  */
+import { after } from 'next/server';
 import { readFailureRoute, reportReadFailure } from '@/lib/schema/read-alert';
 
 /**
@@ -104,12 +105,26 @@ export async function readWithProbe<T>(
     // the student's message names no table, column or key.
     result = readFailed<T>();
   }
-  if (!result.ok) await tellTheTeam(probe, report);
+  // Fire and forget: the student's error page never waits for an alert write.
+  if (!result.ok) runAfterResponse(tellTheTeam(probe, report));
   return result;
 }
 
 /** Issue 55: one throttled admin alert per failed route. Never throws. */
 type ReadFailureReporter = (failure: { route: string; code: number }) => Promise<unknown>;
+
+/**
+ * Keep an already-running task alive past the response when Next can (`after`),
+ * and just let it run when there is no request scope (tests, scripts). The task
+ * has its own catch, so neither path can leave an unhandled rejection.
+ */
+function runAfterResponse(task: Promise<void>): void {
+  try {
+    after(task);
+  } catch {
+    // No request scope. The promise is already running; nothing to await.
+  }
+}
 
 async function tellTheTeam(probe: ReadProbe, report: ReadFailureReporter): Promise<void> {
   const first = probe.firstFailure();
