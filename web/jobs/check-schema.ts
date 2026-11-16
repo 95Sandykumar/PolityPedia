@@ -28,7 +28,7 @@ async function local(): Promise<SchemaSession> {
   const { createTestDb } = await import('../test/db');
   const db = await createTestDb();
   return {
-    run: (sql, params) => db.admin.query(sql, params) as Promise<{ rows: Record<string, unknown>[] }>,
+    run: (sql, params) => db.admin.query(sql, params),
     close: () => db.close(),
   };
 }

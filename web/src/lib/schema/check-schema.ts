@@ -18,7 +18,7 @@ export interface SchemaProblem {
 export type SchemaQuery = (
   sql: string,
   params: unknown[],
-) => Promise<{ rows: Record<string, unknown>[] }>;
+) => Promise<{ rows: readonly unknown[] }>;
 
 const COLUMNS_SQL = `
   select table_name, column_name
@@ -35,7 +35,8 @@ export async function checkSchema(
   const { rows } = await run(COLUMNS_SQL, [tables]);
 
   const have = new Map<string, Set<string>>();
-  for (const row of rows) {
+  for (const raw of rows) {
+    const row = raw as Record<string, unknown>;
     const table = String(row.table_name);
     if (!have.has(table)) have.set(table, new Set());
     have.get(table)!.add(String(row.column_name));

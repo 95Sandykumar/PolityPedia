@@ -22,6 +22,7 @@ describe('required columns (issue 55)', () => {
     const urls: string[] = [];
     const client = createSupabasePapersClient({
       accessToken: 'token',
+      userId: '44444444-4444-4444-8444-444444444444',
       env: ENV,
       fetchImpl: (async (input: RequestInfo | URL) => {
         urls.push(String(input));

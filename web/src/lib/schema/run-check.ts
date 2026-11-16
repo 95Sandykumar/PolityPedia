@@ -24,7 +24,7 @@ export interface SchemaCheckDeps {
 }
 
 export async function runSchemaCheck(
-  env: { DATABASE_URL?: string },
+  env: Record<string, string | undefined>,
   deps: SchemaCheckDeps,
 ): Promise<{ exitCode: 0 | 1; output: string }> {
   const url = env.DATABASE_URL?.trim();
