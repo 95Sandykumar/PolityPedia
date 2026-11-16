@@ -87,6 +87,21 @@ describe('SetFactsCard', () => {
     expect(value('Price charged (before any coupon)')).toBe('Rs 349');
   });
 
+  it('shows the unavailable line and no number when the count read failed', () => {
+    render(
+      <SetFactsCard
+        facts={{ ...FACTS, questionCount: null, questionCountFailed: true }}
+        priceInr={349}
+        failed={false}
+        mode="en"
+      />,
+    );
+    expect(value('Questions in all')).toBe('Question count unavailable');
+    expect(screen.queryByText('300')).not.toBeInTheDocument();
+    // The other facts are still there.
+    expect(value('Tests')).toBe('3');
+  });
+
   it('leaves the questions row out when the count is unknown', () => {
     render(<SetFactsCard facts={{ ...FACTS, questionCount: null }} priceInr={349} failed={false} mode="en" />);
     expect(screen.queryByText('Questions in all')).not.toBeInTheDocument();

@@ -29,7 +29,7 @@ returns table (set_id uuid, question_count integer)
 language sql
 stable
 security definer
-set search_path = public, auth, pg_temp
+set search_path = public, pg_temp
 as $$
   select
     s.id as set_id,

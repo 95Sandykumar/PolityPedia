@@ -81,6 +81,7 @@ describe('readSetFacts', () => {
           setId: SET,
           testCount: 2,
           questionCount: 200,
+          questionCountFailed: false,
           minutes: { min: 60, max: 120 },
           marking: { marksCorrect: 2, marksWrong: 0, unverified: true },
           accessUntil: '2027-03-31T00:00:00.000Z',
@@ -147,13 +148,26 @@ describe('readSetFacts', () => {
     expect(await read(boom)).toEqual({ ok: false });
   });
 
-  it('leaves only the question count out when the count function fails', async () => {
+  it('flags only the question count as failed when the count function fails', async () => {
     // The count comes from a function in migration 0062. Until it exists on a
-    // database, the card still shows every other fact and says nothing about
-    // questions, rather than failing the whole card or guessing a number.
+    // database, the card still shows every other fact, and SAYS the count is
+    // unavailable, rather than failing the whole card, guessing a number or
+    // quietly dropping the row.
     const { impl } = fakeFetch({ ...FULL, status: { counts: 404 } });
     const result = await read(impl);
     expect(result.ok && result.data[SET].questionCount).toBeNull();
+    expect(result.ok && result.data[SET].questionCountFailed).toBe(true);
+    expect(result.ok && result.data[SET].testCount).toBe(2);
+  });
+
+  it('flags the count as failed when the count request throws', async () => {
+    const base = fakeFetch(FULL).impl;
+    const impl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/rpc/')) throw new Error('offline');
+      return base(input, init);
+    }) as unknown as typeof fetch;
+    const result = await read(impl);
+    expect(result.ok && result.data[SET].questionCountFailed).toBe(true);
     expect(result.ok && result.data[SET].testCount).toBe(2);
   });
 

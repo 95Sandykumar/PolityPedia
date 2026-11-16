@@ -101,8 +101,14 @@ export interface ExamFacts {
 export interface SetFacts {
   setId: string;
   testCount: number;
-  /** Null when the count could not be read: the row is left out, never guessed. */
+  /** Null when the count could not be read: never guessed. */
   questionCount: number | null;
+  /**
+   * True when the count read FAILED. The card then says "Question count
+   * unavailable" instead of dropping the row, so a failed read is never
+   * mistaken for a set with nothing to count.
+   */
+  questionCountFailed: boolean;
   /** Null when the set has no tests. */
   minutes: { min: number; max: number } | null;
   /** Null when the exam has no published scheme. We never invent one. */
@@ -119,6 +125,8 @@ export interface BuildSetFactsInput {
   /** One `duration_min` per test of the set. */
   durations: readonly number[];
   questionCount: number | null;
+  /** Defaults to false. */
+  questionCountFailed?: boolean;
   exam: ExamFacts | null;
   nextExamDate: string | null;
   now?: Date;
@@ -135,6 +143,7 @@ export function buildSetFacts(input: BuildSetFactsInput): SetFacts {
     setId: input.setId,
     testCount: durations.length,
     questionCount: input.questionCount,
+    questionCountFailed: input.questionCountFailed ?? false,
     minutes:
       durations.length === 0
         ? null
@@ -193,6 +202,12 @@ export function factRows(facts: SetFacts, mode: LangMode): FactRow[] {
   row('tests', 'setFacts.tests', String(facts.testCount));
   if (facts.questionCount !== null) {
     row('questions', 'setFacts.questions', String(facts.questionCount));
+  } else if (facts.questionCountFailed) {
+    row(
+      'questions',
+      'setFacts.questions',
+      each((lang) => say('setFacts.countUnavailable', lang)),
+    );
   }
   if (facts.minutes) {
     const { min, max } = facts.minutes;

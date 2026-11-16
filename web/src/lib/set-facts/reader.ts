@@ -20,11 +20,12 @@
  * answering a non-ok status or throwing makes the whole answer `{ ok: false }`,
  * so a card never shows "0 tests" for a set whose tests were never read.
  *
- * ONE DELIBERATE EXCEPTION: the question count. It comes from a function that
- * only exists once migration 0062 is applied, and a missing function must not
- * take the price, the tests and the marking down with it. A count that cannot
- * be read becomes `null`, and the card then leaves the question row out
- * instead of guessing a number.
+ * ONE SOFT READ: the question count. It comes from a function that only exists
+ * once migration 0062 is applied, and a missing function must not take the
+ * price, the tests and the marking down with it. A count that cannot be read
+ * becomes `null` with `questionCountFailed: true`, and the card says "Question
+ * count unavailable" instead of guessing a number or dropping the row. It is
+ * reported, never swallowed.
  *
  * THE PRICE is read from the set row. It is the number `start_set_purchase()`
  * quotes (F-G2), and `test/set-facts.test.ts` proves they are equal. Nothing
@@ -121,20 +122,26 @@ export async function readSetFacts(
     return Array.isArray(body) ? (body as T[]) : [];
   }
 
-  /** The question counts: a failure here is a missing count, not a failed card. */
-  async function counts(): Promise<CountRow[]> {
+  /**
+   * The question counts. A failure here does not fail the card, but it is
+   * REPORTED (`failed: true`) and never turned into an empty list: the card
+   * then says "Question count unavailable" instead of dropping the row.
+   */
+  async function counts(): Promise<{ rows: CountRow[]; failed: boolean }> {
     try {
       const res = await doFetch(`${env!.url}/rest/v1/rpc/mock_set_question_counts`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ for_sets: ids }),
       });
-      if (!res.ok) return [];
-      const body: unknown = await res.json();
-      return Array.isArray(body) ? (body as CountRow[]) : [];
+      if (res.ok) {
+        const body: unknown = await res.json();
+        if (Array.isArray(body)) return { rows: body as CountRow[], failed: false };
+      }
     } catch {
-      return [];
+      // Falls through to the failed answer below.
     }
+    return { rows: [], failed: true };
   }
 
   try {
@@ -157,7 +164,7 @@ export async function readSetFacts(
     const teacherIds = [...new Set(readable.map((one) => one.teacherId))];
     const examIds = [...new Set(readable.map((one) => one.examId))];
 
-    const [tests, exams, teacherExams, countRows] = await Promise.all([
+    const [tests, exams, teacherExams, countAnswer] = await Promise.all([
       rows<TestRow>(`/rest/v1/mock_tests?select=set_id,duration_min&set_id=${inList(readableIds)}`),
       rows<ExamRow>(
         `/rest/v1/exams?select=id,marks_correct,marks_wrong,marking_unverified&id=${inList(examIds)}`,
@@ -196,7 +203,7 @@ export async function readSetFacts(
     }
 
     const questionCount = new Map<string, number>();
-    for (const row of countRows) {
+    for (const row of countAnswer.rows) {
       const setId = text(row.set_id);
       const count = wholeNumber(row.question_count);
       if (setId && count !== null) questionCount.set(setId, count);
@@ -209,6 +216,9 @@ export async function readSetFacts(
         priceInr: one.price,
         durations: durations.get(one.id) ?? [],
         questionCount: questionCount.get(one.id) ?? null,
+        // A failed request, or a live set the function gave no row for: either
+        // way the number is not known, and the card says so.
+        questionCountFailed: countAnswer.failed || !questionCount.has(one.id),
         exam: examById.get(one.examId) ?? null,
         nextExamDate: examDate.get(`${one.teacherId}|${one.examId}`) ?? null,
         ...(options.now ? { now: options.now } : {}),

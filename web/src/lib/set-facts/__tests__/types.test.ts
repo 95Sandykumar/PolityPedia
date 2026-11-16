@@ -156,9 +156,19 @@ describe('factRows', () => {
     );
   });
 
-  it('leaves the question row out when the count could not be read', () => {
+  it('leaves the question row out when the count is simply not known', () => {
     const unknown = { ...facts, questionCount: null };
     expect(factRows(unknown, 'en').some((row) => row.id === 'questions')).toBe(false);
+  });
+
+  it('says the count is unavailable, with no number, when the count read FAILED', () => {
+    const failed = { ...facts, questionCount: null, questionCountFailed: true };
+    const en = factRows(failed, 'en').find((row) => row.id === 'questions');
+    expect(en?.value).toBe('Question count unavailable');
+    expect(en?.value).not.toMatch(/\d/);
+    expect(factRows(failed, 'hi').find((row) => row.id === 'questions')?.value).toBe(
+      'प्रश्नों की गिनती अभी उपलब्ध नहीं',
+    );
   });
 
   it('writes both languages, one line each, in `both` mode', () => {
