@@ -7,7 +7,8 @@
 --   3. re-run the `create or replace function public.score_attempt` block of
 --      0018_exam_mode.sql (it restores the unconditional marking run);
 --   4. drop function if exists public.attempt_may_mark(uuid, uuid);
--- Steps 1 and 2 are independent of 3 and 4.
+--   5. drop function if exists public.saved_sitting_allows(uuid, uuid);  (after 1 and 2)
+-- Steps 1, 2 and 5 undo half B; steps 3 and 4 undo half A. The halves are independent.
 --
 -- THE HOLE (found by the 73 security review, 2026-11-16). `score_attempt()`
 -- (0018) is SECURITY DEFINER and marked EVERY attempt_answers row of the
@@ -272,3 +273,89 @@ comment on function public.score_attempt(uuid) is
   'Mark and close one sitting on the SERVER: reads questions.correct_idx itself, marks with the exam''s marks_correct / marks_wrong (F-E6), then sets submitted_at and score once. Marks only rows whose question the caller may read (attempt_may_mark); every other row is left with a NULL verdict and scores nothing. Returns the stored score unchanged when called again, so a retry cannot re-mark a closed sitting. SECURITY DEFINER, so a student never needs to read the answer key (F-E5) and an auto-submit still works after the deadline. Issues 18-exam-mode, 85-score-attempt-key-oracle.';
 
 grant execute on function public.score_attempt(uuid) to authenticated;
+
+-- --------------------------------------------------------------------------
+-- B. A saved sitting takes only the student's own saved questions
+-- --------------------------------------------------------------------------
+-- A saved sitting (0052, attempts.source = 'saved') has no parent paper or
+-- test, so no policy ties its rows to anything the student may read. Its rows
+-- are written by start_saved_session(), from the caller's own saved_questions.
+-- This pair of RESTRICTIVE policies, ANDed with the 0013 and 0018 ones, keeps
+-- it that way: a row of a saved sitting must be for
+--   * a question in the caller's own saved_questions, or
+--   * a question the sitting ALREADY holds a row for.
+-- The second clause is what keeps the player working if the student unsaves a
+-- question in the middle of a sitting: its upsert re-sends the row the sitting
+-- was started with. It cannot be abused, because every row the sitting holds
+-- passed this same check when it was written.
+--
+-- The check lives in a SECURITY DEFINER function, not in the policy text: the
+-- second clause reads attempt_answers itself, and a policy on a table that
+-- selects from the same table is "infinite recursion detected in policy".
+-- The function answers a boolean about ids the caller already holds, so there
+-- is no row to leak. A sitting of any other source is not narrowed at all.
+--
+-- The UPDATE policy matters as much as the insert one: without it a student
+-- could `update attempt_answers set question_id = <foreign>` on a seeded row
+-- and walk round the insert check.
+create or replace function public.saved_sitting_allows(for_attempt uuid, for_question uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public, auth, pg_temp
+as $$
+declare
+  caller uuid := auth.uid();
+  a_user uuid;
+  a_source text;
+begin
+  if caller is null then
+    return false;
+  end if;
+
+  select a.user_id, a.source into a_user, a_source
+  from public.attempts a
+  where a.id = for_attempt;
+
+  if not found or a_user is distinct from caller then
+    return false;
+  end if;
+
+  if a_source is distinct from 'saved' then
+    return true;
+  end if;
+
+  return exists (
+           select 1 from public.saved_questions sq
+           where sq.user_id = caller and sq.question_id = for_question
+         )
+      or exists (
+           select 1 from public.attempt_answers aa
+           where aa.attempt_id = for_attempt and aa.question_id = for_question
+         );
+end;
+$$;
+
+comment on function public.saved_sitting_allows(uuid, uuid) is
+  'May this answer row exist in this sitting? True for any sitting that is not a saved one. For a saved sitting (0052): only a question in the caller''s own saved_questions, or one the sitting already holds a row for. SECURITY DEFINER so the policy that calls it does not recurse into attempt_answers. Issue 85-score-attempt-key-oracle.';
+
+revoke all on function public.saved_sitting_allows(uuid, uuid) from public, anon;
+grant execute on function public.saved_sitting_allows(uuid, uuid) to authenticated;
+
+create policy attempt_answers_insert_saved_own on public.attempt_answers
+  as restrictive
+  for insert to authenticated
+  with check (public.saved_sitting_allows(attempt_answers.attempt_id, attempt_answers.question_id));
+
+create policy attempt_answers_update_saved_own on public.attempt_answers
+  as restrictive
+  for update to authenticated
+  using (public.saved_sitting_allows(attempt_answers.attempt_id, attempt_answers.question_id))
+  with check (public.saved_sitting_allows(attempt_answers.attempt_id, attempt_answers.question_id));
+
+comment on policy attempt_answers_insert_saved_own on public.attempt_answers is
+  'A saved sitting takes rows only for the caller''s own saved questions (or ones it already holds). RESTRICTIVE, so it narrows attempt_answers_insert_own. Issue 85-score-attempt-key-oracle.';
+
+comment on policy attempt_answers_update_saved_own on public.attempt_answers is
+  'The same rule on a CHANGE, so a seeded row cannot be repointed at a foreign question. Issue 85-score-attempt-key-oracle.';
