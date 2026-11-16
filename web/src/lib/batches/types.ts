@@ -51,6 +51,20 @@ export interface Batch {
   archivedAt?: string | null;
 }
 
+/**
+ * What the join page may show before the student joins (issue 65-join-link-survives-sign-in).
+ * Read by code through `join_preview()`. No member, no student, no set id.
+ */
+export interface JoinPreview {
+  batchName: string;
+  /** For the button after joining: `/t/<teacherId>/mocks`. */
+  teacherId: string;
+  /** The alias unless the teacher chose to be public. Never `real_name` otherwise. */
+  teacherName: string;
+  /** Titles of the live sets the batch gives away free. */
+  setTitles: string[];
+}
+
 /** One row of the teacher's batch list: the batch plus how many are in it. */
 export interface BatchRow extends Batch {
   studentCount: number;
@@ -92,6 +106,21 @@ export function normalizeJoinCode(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const clean = raw.replace(/[\s-]+/g, '').toUpperCase();
   return JOIN_CODE_RE.test(clean) ? clean : null;
+}
+
+/**
+ * The join code out of the `[code]` path segment, or null.
+ *
+ * `decodeURIComponent` throws on a broken escape such as `%E0%A4%A`, and a
+ * link comes from a chat message, so a throw would be a 500 on a teacher's
+ * link. A segment that does not decode is not a code.
+ */
+export function joinCodeFromSegment(segment: string): string | null {
+  try {
+    return normalizeJoinCode(decodeURIComponent(segment));
+  } catch {
+    return null;
+  }
 }
 
 /** The page a join link points at. V2: "Student joins by link or code". */
@@ -184,6 +213,15 @@ export interface BatchesClient {
    * route can answer 404 without reading a Postgres message.
    */
   join(code: string): Promise<string>;
+  /**
+   * The batch, its teacher and its free sets, by code, for the join page.
+   *
+   * Null for EVERYTHING that is not a readable preview: an unknown code, an
+   * archived batch, a teacher who is not approved, Supabase failing, no env.
+   * The page then shows the plain join form, so a failed read never blocks a
+   * join. Never throws.
+   */
+  previewJoin(code: string): Promise<JoinPreview | null>;
 }
 
 /** Browser side. Calls our own routes; never sees a Supabase key. */

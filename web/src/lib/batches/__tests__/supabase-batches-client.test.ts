@@ -289,3 +289,62 @@ describe('join', () => {
     expect(doFetch).not.toHaveBeenCalled();
   });
 });
+
+describe('previewJoin (issue 65-join-link-survives-sign-in)', () => {
+  const ROW = {
+    batch_name: 'Morning batch',
+    teacher_id: TEACHER,
+    teacher_name: 'Polity Guru',
+    set_titles: ['Full length set 1', 'Full length set 2'],
+  };
+
+  it('calls join_preview with the cleaned code and reads the four fields', async () => {
+    const doFetch = jsonOnce([ROW]);
+    const found = await client(doFetch as unknown as typeof fetch).previewJoin(' abc-234 ');
+    expect(found).toEqual({
+      batchName: 'Morning batch',
+      teacherId: TEACHER,
+      teacherName: 'Polity Guru',
+      setTitles: ['Full length set 1', 'Full length set 2'],
+    });
+
+    const { url, init } = callAt(doFetch);
+    expect(url).toContain('/rest/v1/rpc/join_preview');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({ for_code: 'ABC234' });
+  });
+
+  it('carries the CALLER\'S token, never a service key', async () => {
+    const doFetch = jsonOnce([ROW]);
+    await client(doFetch as unknown as typeof fetch).previewJoin('ABC234');
+    const { init } = callAt(doFetch);
+    expect((init.headers as Record<string, string>).authorization).toBe('Bearer caller.token');
+  });
+
+  it('is null for zero rows: an unknown code and an archived batch read the same', async () => {
+    const doFetch = jsonOnce([]);
+    expect(await client(doFetch as unknown as typeof fetch).previewJoin('ABC234')).toBeNull();
+  });
+
+  it('is null for a row it cannot read, never half filled', async () => {
+    const doFetch = jsonOnce([{ ...ROW, teacher_id: 'not-a-uuid' }]);
+    expect(await client(doFetch as unknown as typeof fetch).previewJoin('ABC234')).toBeNull();
+  });
+
+  it('is null, not a crash, when Supabase fails: the page falls back to the plain form', async () => {
+    const doFetch = jsonOnce({ message: 'boom' }, 500);
+    expect(await client(doFetch as unknown as typeof fetch).previewJoin('ABC234')).toBeNull();
+  });
+
+  it('is null for a code that is not a join code, with no request', async () => {
+    const doFetch = jsonOnce([ROW]);
+    expect(await client(doFetch as unknown as typeof fetch).previewJoin('OOPS')).toBeNull();
+    expect(doFetch).not.toHaveBeenCalled();
+  });
+
+  it('is null when Supabase is not configured', async () => {
+    const doFetch = jsonOnce([ROW]);
+    expect(await client(doFetch as unknown as typeof fetch, {}).previewJoin('ABC234')).toBeNull();
+    expect(doFetch).not.toHaveBeenCalled();
+  });
+});

@@ -11,7 +11,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { JoinBatch } from '../join-batch';
-import type { BrowserBatchesClient } from '@/lib/batches/types';
+import type { BrowserBatchesClient, JoinPreview } from '@/lib/batches/types';
 
 const BATCH = '33333333-3333-4333-8333-333333333333';
 
@@ -119,5 +119,63 @@ describe('JoinBatch', () => {
   it('writes both languages in both mode', () => {
     render(<JoinBatch code="ABC234" mode="both" />);
     expect(screen.getByRole('heading').textContent).toContain('बैच से जुड़ें');
+  });
+});
+
+describe('JoinBatch preview (issue 65-join-link-survives-sign-in)', () => {
+  const TEACHER = '11111111-1111-4111-8111-111111111111';
+  const PREVIEW: JoinPreview = {
+    batchName: 'Morning batch',
+    teacherId: TEACHER,
+    teacherName: 'Polity Guru',
+    setTitles: ['Full length set 1', 'Full length set 2'],
+  };
+
+  it('names the teacher, the batch and the free sets, and says the teacher sees scores', () => {
+    render(<JoinBatch code="ABC234" preview={PREVIEW} />);
+    expect(screen.getByText('Polity Guru')).toBeInTheDocument();
+    expect(screen.getByText('Morning batch')).toBeInTheDocument();
+    expect(screen.getByText('Full length set 1')).toBeInTheDocument();
+    expect(screen.getByText('Full length set 2')).toBeInTheDocument();
+    expect(screen.getByText('Your teacher will see your scores.')).toBeInTheDocument();
+  });
+
+  it('says so when the batch has no free sets yet', () => {
+    render(<JoinBatch code="ABC234" preview={{ ...PREVIEW, setTitles: [] }} />);
+    expect(screen.getByText('No free sets yet')).toBeInTheDocument();
+    expect(screen.getByText('Your teacher will see your scores.')).toBeInTheDocument();
+  });
+
+  it('shows none of it, and still lets the student join, when there is no preview', () => {
+    render(<JoinBatch code="ABC234" preview={null} />);
+    expect(screen.queryByText('Your teacher will see your scores.')).toBeNull();
+    expect(joinButton()).toBeEnabled();
+  });
+
+  it('writes the new lines in Hindi', () => {
+    render(<JoinBatch code="ABC234" preview={PREVIEW} mode="hi" />);
+    expect(screen.getByText('आपके शिक्षक आपके स्कोर देखेंगे।')).toBeInTheDocument();
+    expect(screen.getByText('शिक्षक')).toBeInTheDocument();
+    expect(screen.getByText('इस बैच के मुफ़्त सेट')).toBeInTheDocument();
+  });
+
+  it('shows English with Hindi under it in both mode', () => {
+    render(<JoinBatch code="ABC234" preview={PREVIEW} mode="both" />);
+    expect(screen.getByText('Your teacher will see your scores.')).toBeInTheDocument();
+    expect(screen.getByText('आपके शिक्षक आपके स्कोर देखेंगे।')).toBeInTheDocument();
+  });
+
+  it('opens that teachers mock tests after joining', async () => {
+    render(<JoinBatch code="ABC234" client={fakeClient()} preview={PREVIEW} />);
+    fireEvent.click(joinButton());
+    const link = await screen.findByRole('link', { name: 'Open mock tests' });
+    expect(link).toHaveAttribute('href', `/t/${TEACHER}/mocks`);
+  });
+
+  it('falls back to the teacher list after joining when the teacher is not known', async () => {
+    render(<JoinBatch code="ABC234" client={fakeClient()} preview={null} />);
+    fireEvent.click(joinButton());
+    const link = await screen.findByRole('link', { name: 'Open mock tests' });
+    expect(link).toHaveAttribute('href', '/teachers');
   });
 });
