@@ -596,6 +596,11 @@ export const dictionary = {
     'join.failed': 'Could not join. Try again.',
     'join.notConfigured': 'Joining a batch is not set up yet',
     'join.mocks': 'Open mock tests',
+    'join.teacher': 'Teacher',
+    'join.batch': 'Batch',
+    'join.freeSets': 'Free sets in this batch',
+    'join.noFreeSets': 'No free sets yet',
+    'join.scoresSeen': 'Your teacher will see your scores.',
     // Teacher payouts (issue 29-ledger-reconcile-payouts). X1: monthly manual
     // bank transfer from the teacher_ledger report.
     'payouts.title': 'Teacher payouts',
@@ -1324,6 +1329,11 @@ export const dictionary = {
     'join.failed': 'जुड़ नहीं सके। फिर कोशिश करें।',
     'join.notConfigured': 'बैच से जुड़ना अभी सेट नहीं है',
     'join.mocks': 'मॉक टेस्ट खोलें',
+    'join.teacher': 'शिक्षक',
+    'join.batch': 'बैच',
+    'join.freeSets': 'इस बैच के मुफ़्त सेट',
+    'join.noFreeSets': 'अभी कोई मुफ़्त सेट नहीं',
+    'join.scoresSeen': 'आपके शिक्षक आपके स्कोर देखेंगे।',
     'payouts.title': 'शिक्षक भुगतान',
     'payouts.hint': 'हर शिक्षक का बाकी पैसा, महीने के हिसाब से। बैंक ट्रांसफर के बाद पेड लगाएँ।',
     'payouts.teacher': 'शिक्षक',
