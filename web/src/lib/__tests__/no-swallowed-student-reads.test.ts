@@ -67,6 +67,10 @@ const ALLOWED: Record<string, { readonly count: number; readonly why: string }> 
     count: 2,
     why: 'practice player: no sitting already has its own message, not an empty state',
   },
+  'src/lib/exam/student-page.ts#readExamIntro': {
+    count: 4,
+    why: 'ticket 59 start screen: the question read that fails is flagged as state error, never locked; the rest only change wording or fall back to Start (the Start POST resumes)',
+  },
   'src/lib/exam/student-page.ts#readExamLoad': {
     count: 7,
     why: 'exam player: the sitting fails hard, the four reads around it only change wording',

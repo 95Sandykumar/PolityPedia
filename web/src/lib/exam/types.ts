@@ -348,7 +348,13 @@ export interface ExamLoad {
  * long. `resume` means a sitting is already open, so the screen skips the
  * intro and offers Resume.
  */
-export type ExamIntroState = 'ready' | 'resume' | 'locked' | 'archived' | 'unconfigured';
+export type ExamIntroState =
+  | 'ready'
+  | 'resume'
+  | 'locked'
+  | 'archived'
+  | 'error'
+  | 'unconfigured';
 
 export interface ExamIntro {
   state: ExamIntroState;

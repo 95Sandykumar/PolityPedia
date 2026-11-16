@@ -71,6 +71,11 @@ export interface MockPracticeOptions {
   topicId: string | null;
   /** The student's saved language, for the exam name in the heading. */
   langMode: LangMode;
+  /**
+   * Ticket 59. False for a page view: the read only LOOKS for an open sitting
+   * and never starts one. Defaults to true, the old create-or-resume.
+   */
+  start?: boolean;
 }
 
 /**
@@ -85,7 +90,7 @@ export interface MockPracticeOptions {
 export async function readMockPracticeData(
   session: AuthSession | null,
   testId: string,
-  { mode, topicId, langMode }: MockPracticeOptions,
+  { mode, topicId, langMode, start = true }: MockPracticeOptions,
 ): Promise<MockPracticeData> {
   if (!session) return EMPTY;
 
@@ -106,12 +111,16 @@ export async function readMockPracticeData(
   // because "finish your exam first" and "not set up yet" are different
   // sentences.
   let examOpen = false;
+  // A failed read is not a locked test (ticket 59): a locked test answers 200
+  // with zero rows, so only a thrown read sets this flag.
+  let readFailed = false;
   const [questions, exams, set] = await Promise.all([
     (
       questionsClient(session).listForTest?.(testId, topicId, { keys: true }) ??
       Promise.resolve([])
     ).catch((cause: unknown) => {
       if ((cause as Error)?.name === 'ExamKeyLocked') examOpen = true;
+      else readFailed = true;
       return [] as Question[];
     }),
     readExamCatalogue(session).catch(() => [] as Exam[]),
@@ -128,6 +137,17 @@ export async function readMockPracticeData(
   if (examOpen) return { ...EMPTY, marking, heading, examOpen: true };
 
   const client = attemptsClient(session);
+  const archived = Boolean(test?.archivedAt);
+
+  // Ticket 59: a page view only LOOKS for an open sitting (so the screen can
+  // say Resume). The Start tap creates it, at `/api/attempts/start`.
+  if (!start) {
+    const open = await (
+      client.findOpenForTest?.({ testId, mode, topicId }) ?? Promise.resolve(null)
+    ).catch(() => null);
+    return { questions, attempt: open, answers: [], marking, heading, examOpen: false, archived, readFailed };
+  }
+
   const attempt = await (
     client.openOrStartForTest?.({ testId, mode, topicId }) ?? Promise.resolve(null)
   ).catch(() => null);

@@ -211,10 +211,16 @@ export async function readExamIntro(
   const durationMin = readDurationMin(test?.durationMin ?? DEFAULT_DURATION_MIN);
 
   const questionsClient = createSupabaseQuestionsClient(clientOptions(session));
+  // A thrown question read is a FAILURE, not a locked test: a locked test
+  // answers 200 with zero rows, so only a throw sets this.
+  let readFailed = false;
   const [questions, exams, set, open] = await Promise.all([
     (
       questionsClient.listForTest?.(testId, topicId, { keys: false }) ?? Promise.resolve([])
-    ).catch(() => [] as Question[]),
+    ).catch(() => {
+      readFailed = true;
+      return [] as Question[];
+    }),
     readExamCatalogue(session).catch(() => [] as Exam[]),
     test ? mocks.readOne(test.setId).catch(() => null) : Promise.resolve(null),
     createSupabaseExamClient(clientOptions(session))
@@ -232,6 +238,7 @@ export async function readExamIntro(
 
   if (open) return { ...base, state: 'resume' };
   if (test?.archivedAt) return { ...base, state: 'archived' };
+  if (readFailed) return { ...base, state: 'error' };
   if (questions.length === 0) return { ...base, state: 'locked' };
   return { ...base, state: 'ready' };
 }

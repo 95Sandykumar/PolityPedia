@@ -28,7 +28,8 @@ const state: {
   questions: { id: string }[];
   open: unknown;
   starts: number;
-} = { test: null, set: null, questions: [], open: null, starts: 0 };
+  failList: boolean;
+} = { test: null, set: null, questions: [], open: null, starts: 0, failList: false };
 
 vi.mock('@/lib/mocks/supabase-mocks-client', () => ({
   createSupabaseMocksClient: () => ({
@@ -37,7 +38,11 @@ vi.mock('@/lib/mocks/supabase-mocks-client', () => ({
   }),
 }));
 vi.mock('@/lib/questions/supabase-questions-client', () => ({
-  createSupabaseQuestionsClient: () => ({ listForTest: async () => state.questions }),
+  createSupabaseQuestionsClient: () => ({ listForTest: async () => {
+      if (state.failList) throw new Error('network');
+      return state.questions;
+    },
+  }),
 }));
 vi.mock('@/lib/exam/supabase-exam-client', () => ({
   createSupabaseExamClient: () => ({
@@ -81,6 +86,7 @@ beforeEach(() => {
   state.questions = [{ id: 'q1' }, { id: 'q2' }, { id: 'q3' }];
   state.open = null;
   state.starts = 0;
+  state.failList = false;
 });
 
 describe('readExamIntro', () => {
@@ -114,6 +120,11 @@ describe('readExamIntro', () => {
   it('lets an archived SET through: only the test being archived refuses new sittings', async () => {
     state.set = { ...(state.set as MockSet), archivedAt: '2026-11-01T00:00:00Z' };
     expect((await readExamIntro(SESSION, TEST_ID, OPTIONS)).state).toBe('ready');
+  });
+
+  it('says "error", not "locked", when the question read itself fails', async () => {
+    state.failList = true;
+    expect((await readExamIntro(SESSION, TEST_ID, OPTIONS)).state).toBe('error');
   });
 
   it('is unconfigured with no session', async () => {
