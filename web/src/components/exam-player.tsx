@@ -70,6 +70,22 @@ type OptionState = 'idle' | 'chosen' | 'right' | 'wrong';
 
 const CARD = 'rounded-[10px] border border-border bg-card p-3';
 
+/** How long the close waits for the last flush once the clock is out (58b). */
+const DEADLINE_FLUSH_MS = 6_000;
+
+/**
+ * `work`, or `fallback` after `ms`, whichever comes first. The timer is always
+ * cleared, so it never outlives the call. `work` is not cancelled: the queue
+ * keeps its own send going, and `clear()` after the close forgets the rest.
+ */
+function raceTimeout<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 const OPTION_BASE =
   'flex min-h-14 w-full items-center gap-3 rounded-[10px] border px-3 py-2 text-left ' +
   'text-base leading-6 transition-colors duration-100';
@@ -249,8 +265,12 @@ export function ExamPlayer({
    * is a second chance for the screen to flicker.
    */
   const sending = useRef(false);
-  const submit = useCallback(async (opts: { atDeadline?: boolean } = {}): Promise<boolean> => {
-    const atDeadline = opts.atDeadline === true;
+  const submit = useCallback(async (): Promise<boolean> => {
+    // READ FROM THE CLOCK, NOT FROM THE CALLER (58b review). The Submit button
+    // and the auto-submit are the same function, so a student who taps Submit
+    // after auto-submit gave up (offline at 00:00, signal back at 00:06) must
+    // get the same deadline rule, not a gate that refuses for ever.
+    const atDeadline = remainingMs(deadlineAt, now()) === 0;
     if (submitted) return true;
     if (sending.current) return false;
     sending.current = true;
@@ -272,7 +292,12 @@ export function ExamPlayer({
        * dead signal may still get through) and then closes anyway. The held
        * answer is lost either way; this only stops it taking the score too.
        */
-      const stillHeld = await queue.flush();
+      // At the deadline the flush is BOUNDED: a fetch that never answers (a
+      // phone on a dead radio) must not hold the close, and `sending`, for
+      // ever. After DEADLINE_FLUSH_MS the close goes ahead without it.
+      const stillHeld = atDeadline
+        ? await raceTimeout(queue.flush(), DEADLINE_FLUSH_MS, queue.pending())
+        : await queue.flush();
       if (stillHeld > 0 && !atDeadline) {
         setUnsaved(stillHeld);
         sending.current = false;
@@ -299,7 +324,7 @@ export function ExamPlayer({
     } finally {
       setSubmitting(false);
     }
-  }, [attemptId, client, queue, submitted]);
+  }, [attemptId, client, deadlineAt, now, queue, submitted]);
 
   // The clock. One interval, and it stops itself once the paper is in.
   useEffect(() => {
@@ -339,8 +364,7 @@ export function ExamPlayer({
     async function attempt(): Promise<void> {
       if (!alive) return;
       tries += 1;
-      // The clock's own close: it does not wait for a held answer (58b).
-      const done = await submit({ atDeadline: true });
+      const done = await submit();
       // Stop on success, on unmount, and at the bound. Never a loop.
       if (done || !alive || tries >= AUTO_SUBMIT_TRIES) return;
       timer = setTimeout(() => void attempt(), RETRY_MS);

@@ -132,8 +132,11 @@ function fakeClient(over: Partial<BrowserExamClient> = {}) {
  * decide it, so a test that says "the server refused it" is hearing what the
  * route really says (a 502 for a late answer, a 401 when signed out).
  */
-function realRoute(opts: { refuseAnswers?: boolean; signedIn?: boolean } = {}) {
+function realRoute(
+  opts: { refuseAnswers?: boolean; signedIn?: boolean; submitDown?: boolean } = {},
+) {
   let signedIn = opts.signedIn ?? true;
+  let submitDown = opts.submitDown ?? false;
   const answerStatuses: number[] = [];
   let submitCalls = 0;
   const session = (): AuthSession | null =>
@@ -148,7 +151,10 @@ function realRoute(opts: { refuseAnswers?: boolean; signedIn?: boolean } = {}) {
     saveExamAnswer: async () => {
       if (opts.refuseAnswers) throw new Error('new row violates row-level security policy');
     },
-    scoreAttempt: async () => 7,
+    scoreAttempt: async () => {
+      if (submitDown) throw new Error('db unreachable');
+      return 7;
+    },
   };
   const reply = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), {
@@ -180,6 +186,9 @@ function realRoute(opts: { refuseAnswers?: boolean; signedIn?: boolean } = {}) {
     },
     signIn() {
       signedIn = true;
+    },
+    restoreSubmit() {
+      submitDown = false;
     },
   };
 }
@@ -618,6 +627,80 @@ describe('auto-submit at the deadline', () => {
     expect(screen.getByTestId('exam-save-failed')).toHaveTextContent('Could not save 1 answer');
     expect(route.submitCalls).toBe(0);
     expect(queue.pending()).toBe(1);
+  });
+
+  // 58b review 1: the bypass reads the CLOCK, not the caller. Auto-submit gave
+  // up (30 tries, signal gone), the signal comes back, the student taps Submit
+  // over a held answer the server refuses (real 502). It must score.
+  it('a manual Submit after auto-submit gave up still scores over a refused answer', async () => {
+    const route = realRoute({ refuseAnswers: true, submitDown: true });
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage: null,
+      save: (one) => route.client.saveAnswer(one),
+    });
+    await act(async () => {
+      draw({ deadlineAt: new Date(START + 3_000).toISOString() }, route.client, queue);
+    });
+    fireEvent.click(options()[1]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4_000);
+    });
+    expect(route.submitCalls).toBe(1);
+
+    // Every try fails, and the 30 tries run out.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(31 * 10_000);
+    });
+    expect(route.submitCalls).toBe(30);
+    expect(screen.queryByTestId('exam-score')).toBeNull();
+    expect(queue.pending()).toBe(1);
+
+    route.restoreSubmit();
+    fireEvent.click(screen.getByTestId('exam-submit'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(route.submitCalls).toBe(31);
+    expect(screen.getByTestId('exam-score')).toHaveTextContent('7');
+    expect(queue.pending()).toBe(0);
+  });
+
+  // 58b review 2: a send that never answers must not hold the close for ever.
+  it('closes after 6 seconds although the held answer never gets a reply', async () => {
+    const { client, submitted } = fakeClient({
+      saveAnswer: () => new Promise<void>(() => {}),
+    });
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage: null,
+      save: (one) => client.saveAnswer(one),
+    });
+    await act(async () => {
+      draw({ deadlineAt: new Date(START + 3_000).toISOString() }, client, queue);
+    });
+    fireEvent.click(options()[1]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // The clock runs out (its own act, so React renders the 0 and starts the
+    // close). The flush hangs: not closed yet.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_500);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(submitted).toEqual([]);
+
+    // 6 seconds after the close began, it goes ahead without the flush.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_500);
+    });
+    expect(submitted).toEqual([ATTEMPT]);
+    expect(screen.getByTestId('exam-score')).toHaveTextContent('7');
   });
 
   // 58b item 3: the 10 second retry exists only while something is held.
