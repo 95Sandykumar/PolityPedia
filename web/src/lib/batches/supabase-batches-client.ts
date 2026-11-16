@@ -31,12 +31,14 @@ import {
   type BatchMember,
   type BatchSetLink,
   type BatchesClient,
+  type JoinPreview,
 } from './types';
 
 const BATCHES = '/rest/v1/batches';
 const MEMBERS = '/rest/v1/batch_members';
 const BATCH_SETS = '/rest/v1/batch_sets';
 const JOIN = '/rest/v1/rpc/join_batch';
+const JOIN_PREVIEW = '/rest/v1/rpc/join_preview';
 
 /** Never `select=*`, so a column added later cannot leak by accident. */
 const BATCH_COLUMNS = 'id,teacher_id,name,join_code,archived_at';
@@ -72,6 +74,24 @@ interface MemberRaw {
 interface BatchSetRaw {
   batch_id?: unknown;
   set_id?: unknown;
+}
+
+interface JoinPreviewRaw {
+  batch_name?: unknown;
+  teacher_id?: unknown;
+  teacher_name?: unknown;
+  set_titles?: unknown;
+}
+
+/** One `join_preview` row, or null when any field is missing or the wrong shape. */
+function readJoinPreview(raw: JoinPreviewRaw): JoinPreview | null {
+  const batchName = text(raw?.batch_name);
+  const teacherId = text(raw?.teacher_id);
+  const teacherName = text(raw?.teacher_name);
+  if (!batchName || !teacherName || !isUuid(teacherId)) return null;
+  const titles = Array.isArray(raw?.set_titles) ? raw.set_titles : [];
+  const setTitles = titles.filter((t): t is string => typeof t === 'string' && t.length > 0);
+  return { batchName, teacherId, teacherName, setTitles };
 }
 
 function text(value: unknown): string | null {
@@ -311,6 +331,29 @@ export function createSupabaseBatchesClient(
       );
       if (!res.ok) {
         throw new Error('Supabase batch set drop failed with status ' + res.status);
+      }
+    },
+
+    async previewJoin(code: string) {
+      // Never throws: a failed preview must not block the join (see the interface).
+      try {
+        const found = env();
+        const clean = normalizeJoinCode(code);
+        if (!found || !clean) return null;
+
+        const res = await doFetch(`${found.url}${JOIN_PREVIEW}`, {
+          method: 'POST',
+          headers: headers({ accept: 'application/json' }),
+          body: JSON.stringify({ for_code: clean }),
+          cache: 'no-store',
+        });
+        if (!res.ok) return null;
+
+        const body = (await res.json()) as unknown;
+        if (!Array.isArray(body) || body.length === 0) return null;
+        return readJoinPreview(body[0] as JoinPreviewRaw);
+      } catch {
+        return null;
       }
     },
 

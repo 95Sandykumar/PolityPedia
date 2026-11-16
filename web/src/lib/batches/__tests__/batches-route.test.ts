@@ -46,6 +46,7 @@ function fakeClient(overrides: Partial<BatchesClient> = {}): BatchesClient {
     addSet: vi.fn(async () => {}),
     dropSet: vi.fn(async () => {}),
     join: vi.fn(async () => BATCH),
+    previewJoin: vi.fn(async () => null),
     ...overrides,
   };
 }
