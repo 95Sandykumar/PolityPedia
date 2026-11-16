@@ -17,6 +17,7 @@ import { MockList } from '@/components/mock-list';
 import { BackLink, PageHeader } from '@/components/student-ui';
 import { readStudentContext } from '@/lib/follows/student-page';
 import { readMockListResult } from '@/lib/set-access/student-page';
+import { readSetFacts } from '@/lib/set-facts/reader';
 import { plain } from '@/lib/i18n';
 
 export default async function TeacherMocksPage({
@@ -33,6 +34,15 @@ export default async function TeacherMocksPage({
     ? await readMockListResult(session, teacherId)
     : ({ ok: true, data: [] } as const);
 
+  // What one payment buys, for the LOCKED sets only (issue
+  // 62-prepay-card-and-my-purchases). A set the student owns has no card, so
+  // reading its facts would be a request for nothing (design.md B6).
+  const lockedIds = read.ok ? read.data.filter((set) => !set.unlocked).map((set) => set.id) : [];
+  const factsRead =
+    configured && lockedIds.length > 0
+      ? await readSetFacts(session, lockedIds)
+      : ({ ok: true, data: {} } as const);
+
   return (
     <section className="flex flex-col gap-3">
       <BackLink href={`/t/${teacherId}`} mode={mode} />
@@ -42,6 +52,8 @@ export default async function TeacherMocksPage({
         <MockList
           sets={read.ok ? read.data : []}
           failed={!read.ok}
+          facts={factsRead.ok ? factsRead.data : {}}
+          factsFailed={!factsRead.ok}
           teacherId={teacherId}
           mode={mode}
         />

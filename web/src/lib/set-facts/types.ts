@@ -218,6 +218,20 @@ export function factRows(facts: SetFacts, mode: LangMode): FactRow[] {
       : each((lang) => say('setFacts.markingUnknown', lang)),
   );
   row('until', 'setFacts.until', formatDate(facts.accessUntil));
-  row('price', 'setFacts.price', each((lang) => rupees(facts.priceInr, lang)));
+  rows.push(priceRow(facts.priceInr, mode));
   return rows;
+}
+
+/**
+ * The price row on its own, so the card can still show it when the other
+ * facts could not be read. One place, so both routes say it the same way.
+ */
+export function priceRow(priceInr: number, mode: LangMode): FactRow {
+  const langs: ('en' | 'hi')[] = mode === 'both' ? ['en', 'hi'] : [mode];
+  const lines = langs.map((lang) => rupees(priceInr, lang));
+  return {
+    id: 'price',
+    label: plain('setFacts.price', mode),
+    value: lines.every((line) => line === lines[0]) ? lines[0] : lines.join(' / '),
+  };
 }

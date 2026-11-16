@@ -58,6 +58,7 @@ import { BookOpenCheck, Check, ChevronRight, ListChecks, Lock, LockOpen, Timer }
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ReadError } from '@/components/read-error';
+import { SetFactsCard } from '@/components/set-facts-card';
 import { CARD, EmptyState, Lines } from '@/components/student-ui';
 import { ATTEMPT_MODES, type AttemptMode } from '@/lib/attempts/types';
 import { startAccessPoll, type AccessPollHandle } from '@/lib/purchases/access-poll';
@@ -83,6 +84,7 @@ import {
   type SetAccessReader,
 } from '@/lib/set-access/types';
 import { DEFAULT_MODE, plain, type LangMode, type MessageKey } from '@/lib/i18n';
+import type { SetFacts } from '@/lib/set-facts/types';
 
 /** 48 px tall, the touch-target floor (DESIGN.md section 5). */
 const ACTION =
@@ -210,6 +212,8 @@ export function MockList({
   checkout,
   accessReader,
   openCheckout = openRazorpayCheckoutDefault,
+  facts,
+  factsFailed = false,
 }: {
   sets: readonly MockSetRow[];
   /**
@@ -240,6 +244,15 @@ export function MockList({
   accessReader?: SetAccessReader;
   /** Injected in tests. The default is what loads `checkout.js` on tap. */
   openCheckout?: typeof openRazorpayCheckoutDefault;
+  /**
+   * What one payment buys, per set id, read on the server
+   * (issue 62-prepay-card-and-my-purchases). Left out, no card is drawn, so
+   * every older caller keeps working. A locked set only: a set the student
+   * owns has nothing left to decide.
+   */
+  facts?: Readonly<Record<string, SetFacts>>;
+  /** True when that read FAILED, so the card says so instead of staying quiet. */
+  factsFailed?: boolean;
 }) {
   const [topicId, setTopicId] = useState<string>(MOCK_TOPIC_ALL);
   const [attemptMode, setAttemptMode] = useState<AttemptMode>('practice');
@@ -577,6 +590,14 @@ export function MockList({
                   <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
                   <span>{plain('sui.unlockHint', mode)}</span>
                 </p>
+                {facts ? (
+                  <SetFactsCard
+                    facts={facts[set.id] ?? null}
+                    priceInr={set.priceInr}
+                    failed={factsFailed}
+                    mode={mode}
+                  />
+                ) : null}
                 <label htmlFor={`coupon-${set.id}`} className="text-sm leading-5 font-medium">
                   <Lines keyName="checkout.coupon" mode={mode} />
                 </label>
