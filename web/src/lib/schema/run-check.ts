@@ -23,6 +23,13 @@ export interface SchemaCheckDeps {
   local(): Promise<SchemaSession>;
 }
 
+/** `ECONNREFUSED`, a Postgres code like `28P01`, or the error's class name. */
+function errorCode(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === 'string' && /^[A-Za-z0-9_]{1,20}$/.test(code)) return code;
+  return error instanceof Error ? error.name : 'unknown error';
+}
+
 export async function runSchemaCheck(
   env: Record<string, string | undefined>,
   deps: SchemaCheckDeps,
@@ -39,8 +46,8 @@ export async function runSchemaCheck(
       output: `Checked ${target}.\n${formatProblems(problems)}`,
     };
   } catch (error) {
-    const reason = error instanceof Error ? error.message : 'unknown error';
-    return { exitCode: 1, output: `Could not check ${target}: ${reason}` };
+    // Only a short code. A driver message quotes the host and the user.
+    return { exitCode: 1, output: `Could not check ${target} (${errorCode(error)}).` };
   } finally {
     await session?.close().catch(() => {});
   }

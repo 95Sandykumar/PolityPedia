@@ -41,13 +41,29 @@ describe('runSchemaCheck', () => {
     expect(result.output).toContain('migration files');
   });
 
-  it('a connection error is exit 1 with the reason, not an all-clear', async () => {
+  it('a connection error is exit 1 with only the error code, never host or user', async () => {
+    const error = Object.assign(new Error('connect ECONNREFUSED db.secret-host.supabase.co:5432 as postgres.projref'), {
+      code: 'ECONNREFUSED',
+    });
     const result = await runSchemaCheck(
-      { DATABASE_URL: 'postgres://x' },
-      { connect: async () => { throw new Error('ECONNREFUSED'); }, local: vi.fn() },
+      { DATABASE_URL: 'postgres://postgres.projref:pw@db.secret-host.supabase.co:5432/postgres' },
+      { connect: async () => { throw error; }, local: vi.fn() },
     );
     expect(result.exitCode).toBe(1);
     expect(result.output).toContain('ECONNREFUSED');
+    expect(result.output).not.toContain('secret-host');
+    expect(result.output).not.toContain('projref');
+    expect(result.output).not.toContain('5432');
+  });
+
+  it('an error with no code prints only its class name', async () => {
+    const result = await runSchemaCheck(
+      { DATABASE_URL: 'postgres://u:pw@host/db' },
+      { connect: async () => { throw new TypeError('bad thing at host'); }, local: vi.fn() },
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('TypeError');
+    expect(result.output).not.toContain('host');
   });
 
   it('never prints the connection string', async () => {
