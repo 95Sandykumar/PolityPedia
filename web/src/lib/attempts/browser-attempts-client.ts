@@ -24,11 +24,46 @@
 import { REFRESH_PATH } from '@/lib/auth/browser-auth-client';
 import {
   ATTEMPT_ANSWERS_PATH,
+  ATTEMPT_START_PATH,
   ATTEMPT_SUBMIT_PATH,
   type AnswerUpsert,
+  type Attempt,
+  type AttemptAnswer,
   type AttemptSubmit,
   type BrowserAttemptsClient,
 } from './types';
+
+/** What a Start tap asks for: one test or one paper, and an optional topic. */
+export interface AttemptTarget {
+  testId: string | null;
+  paperId: string | null;
+  topicId: string | null;
+}
+
+/**
+ * The Start tap of practice and past papers (ticket 59-start-screen): POST our
+ * own start route, which creates the sitting or resumes the open one and hands
+ * back what is already answered. Throws on any non-2xx, with the status only.
+ */
+export async function startAttempt(
+  target: AttemptTarget,
+  fetchImpl?: typeof fetch,
+): Promise<{ attempt: Attempt; answers: [string, AttemptAnswer][] }> {
+  const doFetch: typeof fetch = (...args) => (fetchImpl ?? fetch)(...args);
+  const res = await doFetch(ATTEMPT_START_PATH, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({
+      ...(target.testId ? { testId: target.testId } : {}),
+      ...(target.paperId ? { paperId: target.paperId } : {}),
+      ...(target.topicId ? { topicId: target.topicId } : {}),
+      mode: 'practice',
+    }),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error('Request failed with status ' + res.status);
+  return (await res.json()) as { attempt: Attempt; answers: [string, AttemptAnswer][] };
+}
 
 export function createBrowserAttemptsClient(
   fetchImpl?: typeof fetch,
