@@ -14,7 +14,7 @@ describe('readWithProbe reports failures', () => {
   it('a 400 reports the route (no query) and the code, once', async () => {
     const report = vi.fn(async () => 'written' as const);
     const result = await readWithProbe(
-      (f) => swallow(f, 'https://db.test/rest/v1/papers?select=id&teacher_id=eq.secret-id'),
+      (f) => swallow(f, 'https://db.test/rest/v1/papers?select=id&teacher_id=eq.44444444-4444-4444-8444-444444444444'),
       async () => new Response('{}', { status: 400 }),
       report,
     );
@@ -111,5 +111,38 @@ describe('readWithProbe reports failures', () => {
     await new Promise((r) => setTimeout(r, 30));
     process.off('unhandledRejection', unhandled);
     expect(unhandled).not.toHaveBeenCalled();
+  });
+});
+
+describe('student-controlled ids cannot forge an alert', () => {
+  it('a 400 caused by a garbage teacher id in the URL files no alert, the student still sees the error state', async () => {
+    const report = vi.fn(async () => 'written' as const);
+    const result = await readWithProbe(
+      (f) => swallow(f, 'https://db.test/rest/v1/papers?select=id&teacher_id=eq.not-a-uuid'),
+      async () => new Response('{}', { status: 400 }),
+      report,
+    );
+    expect(result.ok).toBe(false);
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('the same 400 with a real UUID still alerts (a missing column)', async () => {
+    const report = vi.fn(async () => 'written' as const);
+    await readWithProbe(
+      (f) => swallow(f, 'https://db.test/rest/v1/papers?teacher_id=eq.44444444-4444-4444-8444-444444444444'),
+      async () => new Response('{}', { status: 400 }),
+      report,
+    );
+    expect(report).toHaveBeenCalledTimes(1);
+  });
+
+  it('a 500 with a garbage id still alerts: the server failed, not the input', async () => {
+    const report = vi.fn(async () => 'written' as const);
+    await readWithProbe(
+      (f) => swallow(f, 'https://db.test/rest/v1/papers?teacher_id=eq.not-a-uuid'),
+      async () => new Response('{}', { status: 500 }),
+      report,
+    );
+    expect(report).toHaveBeenCalledTimes(1);
   });
 });

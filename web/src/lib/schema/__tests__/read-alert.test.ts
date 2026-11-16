@@ -3,6 +3,7 @@ import {
   READ_ALERT_PREFIX,
   READ_ALERT_WINDOW_MS,
   createReadAlertReporter,
+  hasMalformedIdFilter,
   isAlertableStatus,
   readFailureRoute,
 } from '../read-alert';
@@ -119,5 +120,26 @@ describe('the throttled alert writer', () => {
     const store = fakeStore(false);
     const report = createReadAlertReporter({ store, now: () => 1 });
     expect(await report({ route: '/rest/v1/papers', code: 400 })).toBe('known');
+  });
+});
+
+describe('a student-caused 400 is not an alert (bad id in the URL)', () => {
+  const GOOD = '44444444-4444-4444-8444-444444444444';
+
+  it('flags an id filter that is not a UUID', () => {
+    expect(hasMalformedIdFilter('https://x.test/rest/v1/papers?teacher_id=eq.garbage')).toBe(true);
+    expect(hasMalformedIdFilter('https://x.test/rest/v1/papers?id=eq.1%3B%20drop')).toBe(true);
+    expect(hasMalformedIdFilter(`https://x.test/rest/v1/papers?set_id=in.(${GOOD},nope)`)).toBe(true);
+  });
+
+  it('accepts UUID filters and ignores non-id filters', () => {
+    expect(hasMalformedIdFilter(`https://x.test/rest/v1/papers?teacher_id=eq.${GOOD}&status=eq.live`)).toBe(false);
+    expect(hasMalformedIdFilter(`https://x.test/rest/v1/papers?batch_id=in.(${GOOD},${GOOD})`)).toBe(false);
+    expect(hasMalformedIdFilter('https://x.test/rest/v1/papers?select=id,archived_at')).toBe(false);
+    expect(hasMalformedIdFilter('https://x.test/rest/v1/papers?lang=eq.hi')).toBe(false);
+  });
+
+  it('an unparseable URL is not "malformed id" (it still alerts)', () => {
+    expect(hasMalformedIdFilter('not a url')).toBe(false);
   });
 });

@@ -17,7 +17,7 @@
  * still works with no environment variables (web/CLAUDE.md).
  */
 import { after } from 'next/server';
-import { readFailureRoute, reportReadFailure } from '@/lib/schema/read-alert';
+import { hasMalformedIdFilter, readFailureRoute, reportReadFailure } from '@/lib/schema/read-alert';
 
 /**
  * The outcome of one student read.
@@ -129,6 +129,8 @@ function runAfterResponse(task: Promise<void>): void {
 async function tellTheTeam(probe: ReadProbe, report: ReadFailureReporter): Promise<void> {
   const first = probe.firstFailure();
   if (!first) return;
+  // A 400 from a garbage id in the URL is the student's typing, not our schema.
+  if (first.status === 400 && hasMalformedIdFilter(first.url)) return;
   try {
     await report({ route: readFailureRoute(first.url), code: first.status });
   } catch {

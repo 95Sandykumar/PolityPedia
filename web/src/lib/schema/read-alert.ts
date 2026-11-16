@@ -112,3 +112,44 @@ export function reportReadFailure(failure: ReadFailure): Promise<ReadAlertOutcom
   });
   return shared(failure);
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Filter columns that hold a uuid in every table the student readers touch. */
+const UUID_COLUMNS = new Set([
+  'id',
+  'user_id',
+  'teacher_id',
+  'topic_id',
+  'test_id',
+  'paper_id',
+  'set_id',
+  'question_id',
+  'batch_id',
+  'attempt_id',
+  'job_id',
+]);
+
+/**
+ * True when the request filters a uuid column by something that is not a uuid
+ * (`teacher_id=eq.garbage`, `set_id=in.(a,b)`). Postgres answers that with 400,
+ * and a student can type any id into a URL, so such a 400 is the student's
+ * input and not a missing column: it must not raise a false high alert.
+ * An unparseable URL answers false, so it still alerts.
+ */
+export function hasMalformedIdFilter(url: string): boolean {
+  let params: URLSearchParams;
+  try {
+    params = new URL(url).searchParams;
+  } catch {
+    return false;
+  }
+  for (const [column, filter] of params) {
+    if (!UUID_COLUMNS.has(column)) continue;
+    const eq = /^eq\.(.*)$/s.exec(filter);
+    const list = /^in\.\((.*)\)$/s.exec(filter);
+    const values = eq ? [eq[1]] : list ? list[1].split(',') : [];
+    if (values.some((value) => !UUID.test(value.trim()))) return true;
+  }
+  return false;
+}
