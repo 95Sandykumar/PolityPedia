@@ -75,7 +75,7 @@ describe('GET /auth/google?next=', () => {
     ['//evil.com'],
     ['https://evil.com'],
     ['javascript:alert(1)'],
-    ['/\evil.com'],
+    ['/\\evil.com'],
     ['/%2F%2Fevil.com'],
     ['/admin'],
   ])('sets no return cookie for the hostile value %s', async (hostile) => {
@@ -128,7 +128,7 @@ describe('GET /auth/callback', () => {
     ['//evil.com'],
     ['https://evil.com'],
     ['javascript:alert(1)'],
-    ['/\evil.com'],
+    ['/\\evil.com'],
     ['/%2F%2Fevil.com'],
     ['/admin'],
   ])('goes Home when the return cookie holds the hostile value %s', async (hostile) => {
