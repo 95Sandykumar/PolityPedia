@@ -1,6 +1,6 @@
 ---
 id: 77-weak-topic-chips
-status: todo
+status: blocked
 type: afk
 depends_on: [70-progress-and-streak, 76-topic-filter]
 ---
@@ -34,3 +34,5 @@ No teacher-side topic reports (teacher ticket 53 owns those).
 <!-- ralph 2026-11-10T02:33:51.592Z: upstream 54c-read-errors-saved-practice-media blocked -->
 
 <!-- ralph 2026-11-10T15:59:02.601Z: upstream 59-start-screen-and-submit-confirm blocked -->
+
+<!-- ralph 2026-11-14T19:22:46.948Z: upstream 55-schema-guard-and-read-alerts blocked -->

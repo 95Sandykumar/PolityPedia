@@ -1,6 +1,6 @@
 ---
 id: 57d-review-page-read-error-and-topic
-status: todo
+status: done
 type: afk
 depends_on: [57b-review-route-and-result-button]
 ---
@@ -33,3 +33,5 @@ No migration. Do not touch 58 or the exam player. 4 files at most plus tests.
 - Guard: `web/src/lib/__tests__/no-swallowed-student-reads.test.ts`
 - Tests: `web/src/app/__tests__/` (find the review pages test with `ls`)
 - Work order (commit after each step): 1) failed read state plus test, 2) topic on Retake plus test, 3) guard test, 4) full checks.
+
+<!-- ralph 2026-11-14T19:27:54.547Z: committed + tests pass -->

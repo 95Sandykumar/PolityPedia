@@ -22,12 +22,24 @@
  * sitting, a sitting still open, somebody else's sitting and no session at all
  * draw the same line, because the reader collapses them into one null and
  * telling them apart again is the leak.
+ *
+ * AND A FAILED READ IS NOT ONE OF THEM (ticket 57d). The read comes back as a
+ * RESULT, so a 401 or a dropped connection draws the shared `ReadError` with
+ * Retry instead of claiming the student never sat the paper. The null line is
+ * unchanged.
+ *
+ * NO TOPIC ON RETAKE, and nothing is missing: the past paper player has ONE
+ * route and no query at all, so unlike the mock player there is nowhere for a
+ * mode or a topic to ride.
  */
 import { AttemptReviewPanel } from '@/components/attempt-review';
+import { ReadError } from '@/components/read-error';
 import { BackLink, EmptyState, PageHeader } from '@/components/student-ui';
 import { History } from 'lucide-react';
-import { createSupabaseReviewSource, readAttemptReview } from '@/lib/attempts/review';
+import { readAttemptReviewResult } from '@/lib/attempts/review';
+import type { AttemptReview } from '@/lib/attempts/types';
 import { readStudentContext } from '@/lib/follows/student-page';
+import { readOk } from '@/lib/read-result';
 import { plain } from '@/lib/i18n';
 
 export default async function PaperReviewPage({
@@ -38,24 +50,24 @@ export default async function PaperReviewPage({
   const { teacherId, paperId } = await params;
   const { session, mode } = await readStudentContext();
 
-  const review = session
-    ? await readAttemptReview(
-        createSupabaseReviewSource({ accessToken: session.accessToken }),
-        { paperId },
-      ).catch(() => null)
-    : null;
+  // No session is no token: an OK read of nothing, not a failure.
+  const read = session
+    ? await readAttemptReviewResult({ accessToken: session.accessToken }, { paperId })
+    : readOk<AttemptReview | null>(null);
 
   return (
     <section className="flex flex-col gap-3">
       <BackLink href={`/t/${teacherId}/papers`} mode={mode} labelKey="sui.backToPapers" />
       <PageHeader titleKey="recap.title" mode={mode} />
 
-      {review ? (
+      {!read.ok ? (
+        <ReadError mode={mode} />
+      ) : read.data ? (
         <AttemptReviewPanel
-          review={review}
+          review={read.data}
           mode={mode}
           // The start route of the SAME paper. A past paper has one player and
-          // no mode in its URL, so there is no mode to carry.
+          // no query in its URL, so there is no mode and no topic to carry.
           retakeHref={`/t/${teacherId}/papers/${paperId}/play`}
         />
       ) : (

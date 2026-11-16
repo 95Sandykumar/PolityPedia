@@ -495,8 +495,13 @@ export const dictionary = {
     'checkout.received': 'Payment received. Your tests are open.',
     'checkout.slow': 'We have your payment request. Access can take a few minutes.',
     'checkout.checkAgain': 'Check again',
-    'checkout.notCharged': 'Payment did not go through. You were not charged.',
-    'checkout.tryAgain': 'Try again',
+    // Issue 60b-dismiss-checks-access. This replaces "You were not charged":
+    // when the gateway window shuts with no success handler, the money may
+    // already be ours and the callback may simply be the one thing that got
+    // lost. We say what we know, we promise the check, and we claim nothing
+    // about the student's bank account.
+    'checkout.unconfirmed':
+      'We could not confirm a payment. If money left your account, it will be checked and refunded or unlocked. Check again in a minute.',
     'checkout.badCoupon': 'That coupon is not valid.',
     'checkout.owned': 'You already own this set. Reload the page.',
     // Issue 61-block-second-order: a second tap while Razorpay is confirming.
@@ -1229,8 +1234,8 @@ export const dictionary = {
     'checkout.received': 'पेमेंट मिल गया। आपके टेस्ट खुल गए।',
     'checkout.slow': 'आपका पेमेंट अनुरोध हमें मिल गया है। खुलने में कुछ मिनट लग सकते हैं।',
     'checkout.checkAgain': 'फिर जाँचें',
-    'checkout.notCharged': 'पेमेंट पूरा नहीं हुआ। आपसे पैसे नहीं लिए गए।',
-    'checkout.tryAgain': 'फिर कोशिश करें',
+    'checkout.unconfirmed':
+      'हम पेमेंट की पुष्टि नहीं कर सके। अगर आपके खाते से पैसे गए हैं, तो उसकी जाँच होगी और पैसे वापस होंगे या सेट खुल जाएगा। एक मिनट में फिर जाँचें।',
     'checkout.badCoupon': 'यह कूपन सही नहीं है।',
     'checkout.owned': 'यह सेट आपके पास पहले से है। पेज रीलोड करें।',
     'checkout.pending': 'इस सेट का पेमेंट पहले से चल रहा है।',

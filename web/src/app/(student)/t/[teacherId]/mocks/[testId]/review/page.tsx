@@ -23,15 +23,34 @@
  * them would hand back exactly the difference 57a hid: whether a sitting
  * exists, and whose it is.
  *
- * RETAKE GOES TO `play`, in the mode of the sitting being reviewed, because
- * the start route is the only place a sitting is ever created. The list link
- * and the Retake wiring for the rest of the app are ticket 57c.
+ * A FAILED READ IS NOT ONE OF THEM (ticket 57d). 57b asked the reader inside
+ * a catch that answered null, over a Supabase driver that already turns a
+ * non-ok reply into null, so an expired token (401) or a dropped connection
+ * told a student with a finished sitting that there was nothing to review.
+ * (The old shape is not quoted here on purpose: the guard test of issue 54 is
+ * a grep, and this page is on its file list.) That is
+ * the bug of issue 54 on the one screen 54 did not reach. The read now comes
+ * back as a RESULT (`@/lib/read-result`), and a failure draws the shared
+ * `ReadError` with Retry. The null line above is untouched: a real "no
+ * submitted sitting" and a real "not yours" still produce the same sentence.
+ *
+ * RETAKE GOES TO `play`, in the mode AND THE TOPIC of the sitting being
+ * reviewed, because the start route is the only place a sitting is ever
+ * created. `?mode=` alone (57b) retook a topic-filtered sitting as the whole
+ * paper, which is a different paper from the one they just sat. `topic_id` is
+ * already on the `attempts` row, so the fix is a field on the read and no
+ * migration. The list link and the Retake wiring for the rest of the app are
+ * ticket 57c.
  */
 import { AttemptReviewPanel } from '@/components/attempt-review';
+import { ReadError } from '@/components/read-error';
 import { BackLink, EmptyState, PageHeader } from '@/components/student-ui';
 import { History } from 'lucide-react';
-import { createSupabaseReviewSource, readAttemptReview } from '@/lib/attempts/review';
+import { readAttemptReviewResult } from '@/lib/attempts/review';
+import type { AttemptReview } from '@/lib/attempts/types';
 import { readStudentContext } from '@/lib/follows/student-page';
+import { mockPlayerPath } from '@/lib/set-access/types';
+import { readOk } from '@/lib/read-result';
 import { plain } from '@/lib/i18n';
 
 export default async function MockReviewPage({
@@ -43,27 +62,34 @@ export default async function MockReviewPage({
   const { session, mode } = await readStudentContext();
 
   // No session is no token, so there is nothing to read with and nothing to
-  // read: the same null every other "nothing to review" produces.
-  const review = session
-    ? await readAttemptReview(
-        createSupabaseReviewSource({ accessToken: session.accessToken }),
-        { testId },
-      ).catch(() => null)
-    : null;
+  // read. That is an OK read of nothing, NOT a failure: no request went out,
+  // so there is nothing to retry, and the page keeps the one empty line.
+  const read = session
+    ? await readAttemptReviewResult({ accessToken: session.accessToken }, { testId })
+    : readOk<AttemptReview | null>(null);
 
   return (
     <section className="flex flex-col gap-3">
       <BackLink href={`/t/${teacherId}/mocks`} mode={mode} labelKey="sui.backToMocks" />
       <PageHeader titleKey="recap.title" mode={mode} />
 
-      {review ? (
+      {!read.ok ? (
+        // The read BROKE. Never the empty line here: "Nothing to review yet"
+        // next to a sitting the student finished this morning is the worst
+        // thing this screen can say (issue 54, ticket 57d).
+        <ReadError mode={mode} />
+      ) : read.data ? (
         <AttemptReviewPanel
-          review={review}
+          review={read.data}
           mode={mode}
-          // The start route of the SAME test, in the mode they just sat, so
-          // Retake gives them the paper they asked to do again and not the
-          // other kind of it.
-          retakeHref={`/t/${teacherId}/mocks/${testId}/play?mode=${review.mode}`}
+          // The start route of the SAME test, in the mode AND the topic they
+          // just sat, so Retake gives them the paper they asked to do again
+          // and not another one. `mockPlayerPath` is the one builder of this
+          // URL (57c), and it leaves the topic out when there is none.
+          retakeHref={mockPlayerPath(teacherId, testId, {
+            mode: read.data.mode,
+            topicId: read.data.topicId ?? undefined,
+          })}
         />
       ) : (
         <EmptyState Icon={History} text={plain('recap.none', mode)} />

@@ -1,6 +1,6 @@
 ---
 id: 58b-exam-queue-fixes
-status: todo
+status: done
 type: afk
 depends_on: [58-exam-answer-queue]
 ---
@@ -39,3 +39,5 @@ No migration. No new i18n unless a message is truly needed. 3 files at most plus
 - Tests: `web/src/lib/exam/__tests__/exam-answer-queue.test.ts`, `web/src/components/__tests__/exam-player-queue.test.tsx`
 - Do not open other migrations. Do not grep the whole repo.
 - Work order (commit after each step): 1) 4xx drop plus test, 2) deadline path plus test, 3) StrictMode plus test, 4) timer check, 5) full checks.
+
+<!-- ralph 2026-11-14T19:01:38.001Z: stuck: already done on unmerged ralph/night-2026-11-14-69924 -- committed + tests pass -- merge it to advance the board -->

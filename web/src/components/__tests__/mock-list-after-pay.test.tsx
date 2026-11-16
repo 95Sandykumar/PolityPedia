@@ -15,7 +15,11 @@
  *    button. Not one read after the tenth.
  *  * CHECK AGAIN READS, AND NEVER ORDERS. A button that could make a second
  *    order is a button that could take a second payment.
- *  * DISMISSED and FAILED both say "You were not charged", with Try again.
+ *  * A CLOSED WINDOW IS CHECKED, NOT GUESSED (issue 60b). The gateway
+ *    window can shut on money that was already taken, with the success
+ *    handler never fired. So a dismiss does ONE server read first: access
+ *    true opens the set, access false or a FAILED read says "we could not
+ *    confirm". The screen never claims the student was not charged.
  *  * A FREE COUPON opens the set at once and reads nothing: the server has
  *    already written `set_access`, so there is nothing to wait for.
  *  * AN UNMOUNT STOPS THE POLL, so leaving the page leaves no timer behind.
@@ -32,6 +36,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MockList } from '../mock-list';
 import { buildMockRows, type MockSetRow, type SetAccessReader } from '@/lib/set-access/types';
+import { dictionary } from '@/lib/i18n';
 import type { BrowserCheckoutClient, CheckoutStart } from '@/lib/purchases/types';
 import type { OpenCheckoutInput } from '@/lib/purchases/browser-checkout-client';
 
@@ -313,37 +318,171 @@ describe('Check again', () => {
 });
 
 // --------------------------------------------------------------------------
-// Dismissed, or the card was refused
+// The window was closed (issue 60b-dismiss-checks-access).
+// ONE SERVER READ BEFORE ONE WORD ABOUT THE MONEY.
 // --------------------------------------------------------------------------
-describe('the window was closed, or the payment failed', () => {
-  it('says the money was not taken, and offers Try again', async () => {
+describe('the window was closed', () => {
+  it('reads the server once, and opens the set when the money DID land', async () => {
+    const h = harness();
+    draw(h);
+
+    await tapUnlock(h);
+    // The webhook won the race and the success handler never fired: the phone
+    // lost the network while the gateway window was still up.
+    h.grant();
+    await gatewayDismissed(h);
+
+    expect(h.reads).toEqual([SET]);
+    expect(banner()).toHaveTextContent('Payment received. Your tests are open.');
+    expect(screen.getByText('Unlocked')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Test 2: Attempt' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Unlock Rs 399' })).toBeNull();
+  });
+
+  it('says it could NOT CONFIRM, never that the money stayed put', async () => {
     const h = harness();
     draw(h);
 
     await tapUnlock(h);
     await gatewayDismissed(h);
 
-    expect(banner()).toHaveTextContent('Payment did not go through. You were not charged.');
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-    // Nothing is being checked, because nothing was paid.
-    await tick(300_000);
-    expect(h.reads).toHaveLength(0);
+    expect(h.reads).toEqual([SET]);
+    expect(banner()).toHaveTextContent('We could not confirm a payment.');
+    expect(banner()).toHaveTextContent('refunded or unlocked');
+    // THE WHOLE TICKET: no false statement about money.
+    expect(banner()).not.toHaveTextContent('not charged');
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
+    // Still locked, because the read found nothing.
     expect(screen.getByText('Rs 399')).toBeInTheDocument();
   });
 
-  it('lets Try again open a fresh checkout', async () => {
+  it('says the same thing when the read itself FAILED', async () => {
+    const h = harness();
+    h.breakRead();
+    draw(h);
+
+    await tapUnlock(h);
+    await gatewayDismissed(h);
+
+    expect(h.reads).toEqual([SET]);
+    expect(banner()).toHaveTextContent('We could not confirm a payment.');
+    expect(banner()).not.toHaveTextContent('not charged');
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
+  });
+
+  it('reads ONCE, so a closed window never starts a 30 second poll', async () => {
     const h = harness();
     draw(h);
 
     await tapUnlock(h);
     await gatewayDismissed(h);
 
+    expect(h.reads).toHaveLength(1);
+    await tick(300_000);
+    expect(h.reads).toHaveLength(1);
+  });
+
+  it('lets Check again read again, and never order again', async () => {
+    const h = harness();
+    draw(h);
+
+    await tapUnlock(h);
+    await gatewayDismissed(h);
+    h.grant();
+
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     });
 
+    expect(h.reads).toHaveLength(2);
+    expect(banner()).toHaveTextContent('Payment received. Your tests are open.');
+    // A second order is a second charge. Check again only ever reads.
+    expect(h.started).toHaveLength(1);
+    expect(h.opened).toHaveLength(1);
+  });
+
+  it('still lets the student buy, from the set own Unlock button', async () => {
+    const h = harness();
+    draw(h);
+
+    await tapUnlock(h);
+    await gatewayDismissed(h);
+
+    // Nothing is in flight, so the set's own Unlock button still works.
+    await tapUnlock(h);
     expect(h.started).toHaveLength(2);
-    expect(h.opened).toHaveLength(2);
+  });
+
+  it('does not read twice when the dismiss follows a SUCCESSFUL payment', async () => {
+    const h = harness();
+    draw(h);
+
+    await tapUnlock(h);
+    await gatewayPaid(h);
+    // Razorpay fires onDismiss after onPaid when the window shuts itself.
+    await gatewayDismissed(h);
+
+    // The paid poll owns the screen: no extra read, and the same sentence.
+    expect(h.reads).toHaveLength(0);
+    expect(banner()).toHaveTextContent('Checking your payment...');
+  });
+
+  // Review 2026-11-16, finding 1: while the one read is still out, the
+  // banner must not keep saying "Opening payment..." after the window shut.
+  it('says it is checking while the read is still out, and never "Opening payment"', async () => {
+    const h = harness();
+    // A read that never answers: a phone that lost the network.
+    h.accessReader = {
+      isOpen: (setId: string) => {
+        h.reads.push(setId);
+        return new Promise<boolean>(() => {});
+      },
+    };
+    draw(h);
+
+    await tapUnlock(h);
+    await gatewayDismissed(h);
+
+    expect(h.reads).toEqual([SET]);
+    expect(banner()).toHaveTextContent('Checking your payment...');
+    expect(banner()).not.toHaveTextContent('Opening payment');
+    expect(banner()).not.toHaveTextContent('not charged');
+    // Still one order. The button is held only while the read is out.
+    expect(h.started).toHaveLength(1);
+  });
+
+  // Review 2026-11-16, finding 2: a student who cancelled and taps Check
+  // again must not be told "We have your payment request".
+  it('Check again from "could not confirm" still says could not confirm', async () => {
+    const h = harness();
+    draw(h);
+
+    await tapUnlock(h);
+    await gatewayDismissed(h);
+    expect(banner()).toHaveTextContent('We could not confirm a payment.');
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    });
+
+    expect(h.reads).toHaveLength(2);
+    expect(banner()).toHaveTextContent('We could not confirm a payment.');
+    expect(banner()).not.toHaveTextContent('We have your payment request');
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
+    expect(h.started).toHaveLength(1);
+  });
+});
+
+// --------------------------------------------------------------------------
+// The sentence itself
+// --------------------------------------------------------------------------
+describe('"you were not charged"', () => {
+  it('is in neither dictionary, in either language', () => {
+    for (const lang of ['en', 'hi'] as const) {
+      const every = Object.values(dictionary[lang]).join(' | ');
+      expect(every).not.toContain('not charged');
+      expect(every).not.toContain('पैसे नहीं लिए गए');
+    }
   });
 });
 
@@ -417,14 +556,15 @@ describe('Hindi', () => {
     expect(banner()).toHaveTextContent('पेमेंट मिल गया। आपके टेस्ट खुल गए।');
   });
 
-  it('says the money was not taken in Hindi', async () => {
+  it('says it could not confirm the payment in Hindi', async () => {
     const h = harness();
     draw(h, 'hi');
 
     await tapUnlock(h, 'खोलें ₹399');
     await gatewayDismissed(h);
 
-    expect(banner()).toHaveTextContent('पेमेंट पूरा नहीं हुआ। आपसे पैसे नहीं लिए गए।');
-    expect(screen.getByRole('button', { name: 'फिर कोशिश करें' })).toBeInTheDocument();
+    expect(banner()).toHaveTextContent('हम पेमेंट की पुष्टि नहीं कर सके');
+    expect(banner()).not.toHaveTextContent('आपसे पैसे नहीं लिए गए');
+    expect(screen.getByRole('button', { name: 'फिर जाँचें' })).toBeInTheDocument();
   });
 });
