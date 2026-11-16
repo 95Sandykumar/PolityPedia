@@ -64,8 +64,8 @@ const ALLOWED: Record<string, { readonly count: number; readonly why: string }> 
   // (catalogue, marking, the heading) only change wording on a page that
   // renders either way.
   'src/lib/attempts/student-page.ts#readPracticeData': {
-    count: 2,
-    why: 'practice player: no sitting already has its own message, not an empty state',
+    count: 3,
+    why: 'practice player: no sitting already has its own message, not an empty state; the open-sitting look-up (ticket 59) falls back to Start, which resumes',
   },
   'src/lib/exam/student-page.ts#readExamIntro': {
     count: 4,
@@ -76,8 +76,8 @@ const ALLOWED: Record<string, { readonly count: number; readonly why: string }> 
     why: 'exam player: the sitting fails hard, the four reads around it only change wording',
   },
   'src/lib/practice/student-page.ts#readMockPracticeData': {
-    count: 4,
-    why: 'mock player: same shape as readExamLoad',
+    count: 5,
+    why: 'mock player: same shape as readExamLoad; the open-sitting look-up (ticket 59) falls back to Start, which resumes',
   },
 
   // Not a list and not an empty state: the student's own language. A failed
