@@ -1,6 +1,6 @@
 ---
 id: 47-videos-youtube-and-instagram
-status: todo
+status: blocked
 type: afk
 depends_on: [46-teacher-setup-checklist]
 ---
@@ -36,3 +36,5 @@ No YouTube Data API, no Instagram Graph API, no scraping. Do not apply the migra
 <!-- ralph 2026-11-10T15:59:02.628Z: upstream 59-start-screen-and-submit-confirm blocked -->
 
 <!-- ralph 2026-11-14T19:22:46.966Z: upstream 55-schema-guard-and-read-alerts blocked -->
+
+<!-- ralph 2026-11-17T09:48:49.590Z: upstream 46-teacher-setup-checklist blocked -->

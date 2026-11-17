@@ -1,6 +1,6 @@
 ---
 id: 76-topic-filter
-status: todo
+status: blocked
 type: afk
 depends_on: [68-free-test-card-and-mock-list-cleanup, 49-subjects-and-topics]
 ---
@@ -36,3 +36,5 @@ No weak-topic logic (ticket 77).
 <!-- ralph 2026-11-10T15:59:02.598Z: upstream 59-start-screen-and-submit-confirm blocked -->
 
 <!-- ralph 2026-11-14T19:22:46.946Z: upstream 55-schema-guard-and-read-alerts blocked -->
+
+<!-- ralph 2026-11-17T09:46:14.104Z: upstream 49-subjects-and-topics blocked -->

@@ -1,6 +1,6 @@
 ---
 id: 51-batch-invite-links
-status: todo
+status: blocked
 type: afk
 depends_on: [H6-teacher-v11-picks, 50-mock-editor-power-tools]
 ---
@@ -37,3 +37,5 @@ No chat (D4). Helper/co-teacher role UI is Upcoming. Do not apply the migration 
 <!-- ralph 2026-11-10T15:59:02.618Z: upstream 59-start-screen-and-submit-confirm blocked -->
 
 <!-- ralph 2026-11-14T19:22:46.958Z: upstream 55-schema-guard-and-read-alerts blocked -->
+
+<!-- ralph 2026-11-17T09:46:14.107Z: upstream 49-subjects-and-topics blocked -->

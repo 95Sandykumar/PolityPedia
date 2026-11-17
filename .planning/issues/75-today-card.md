@@ -1,6 +1,6 @@
 ---
 id: 75-today-card
-status: todo
+status: blocked
 type: afk
 depends_on: [74-spaced-repetition, 71-exam-countdown-own-exam]
 ---
@@ -36,3 +36,5 @@ No daily goal setting, no streak flame (progress lives in Me, ticket 70).
 <!-- ralph 2026-11-10T16:14:47.507Z: upstream 60-after-pay-screen blocked -->
 
 <!-- ralph 2026-11-14T19:44:55.352Z: upstream 62-prepay-card-and-my-purchases blocked -->
+
+<!-- ralph 2026-11-17T09:58:31.069Z: upstream 68-free-test-card-and-mock-list-cleanup blocked -->

@@ -1,6 +1,6 @@
 ---
 id: 53-teacher-basic-analytics
-status: todo
+status: blocked
 type: afk
 depends_on: [49-subjects-and-topics]
 ---
@@ -32,3 +32,5 @@ No per-student timeline, CSV export, percentile prediction (Upcoming). Do not ap
 <!-- ralph 2026-11-10T15:59:02.606Z: upstream 59-start-screen-and-submit-confirm blocked -->
 
 <!-- ralph 2026-11-14T19:22:46.951Z: upstream 55-schema-guard-and-read-alerts blocked -->
+
+<!-- ralph 2026-11-17T09:46:14.105Z: upstream 49-subjects-and-topics blocked -->
