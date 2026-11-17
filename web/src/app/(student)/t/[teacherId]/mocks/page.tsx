@@ -16,7 +16,8 @@
 import { MockList } from '@/components/mock-list';
 import { BackLink, PageHeader } from '@/components/student-ui';
 import { readStudentContext } from '@/lib/follows/student-page';
-import { readMockListResult, readMockSubjects } from '@/lib/set-access/student-page';
+import { readMockListResult } from '@/lib/set-access/student-page';
+import { readMockSubjects } from '@/lib/taxonomy/student-page';
 import { readSetFacts } from '@/lib/set-facts/reader';
 import { plain } from '@/lib/i18n';
 
