@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { REQUIRED_COLUMNS } from '../required-columns';
 import { runSchemaCheck, type SchemaSession } from '../run-check';
 
 function session(rows: Record<string, unknown>[]): SchemaSession & { close: ReturnType<typeof vi.fn> } {
@@ -31,8 +32,11 @@ describe('runSchemaCheck', () => {
   });
 
   it('without DATABASE_URL, checks the migration files and says so', async () => {
-    const rows = ['batches', 'mock_sets', 'mock_tests', 'papers'].flatMap((t) =>
-      ['id', 'teacher_id', 'exam_id', 'name', 'join_code', 'title', 'price_inr', 'status', 'set_id', 'position', 'duration_min', 'is_free_sample', 'year', 'month', 'label', 'pdf_questions_path', 'pdf_solutions_path', 'archived_at'].map((c) => ({ table_name: t, column_name: c })),
+    // A database that has every required column: built from the list itself, so
+    // a table added to REQUIRED_COLUMNS later (issue 46 added two) cannot turn
+    // this fixture into a false failure.
+    const rows = Object.entries(REQUIRED_COLUMNS).flatMap(([t, cols]) =>
+      cols.map((c) => ({ table_name: t, column_name: c })),
     );
     const local = vi.fn(async () => session(rows));
     const result = await runSchemaCheck({}, { connect: vi.fn(), local });
