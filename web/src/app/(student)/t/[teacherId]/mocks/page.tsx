@@ -17,6 +17,7 @@ import { MockList } from '@/components/mock-list';
 import { BackLink, PageHeader } from '@/components/student-ui';
 import { readStudentContext } from '@/lib/follows/student-page';
 import { readMockListResult } from '@/lib/set-access/student-page';
+import { readMockSubjects } from '@/lib/taxonomy/student-page';
 import { readSetFacts } from '@/lib/set-facts/reader';
 import { plain } from '@/lib/i18n';
 
@@ -43,6 +44,10 @@ export default async function TeacherMocksPage({
       ? await readSetFacts(session, lockedIds)
       : ({ ok: true, data: {} } as const);
 
+  // The exam subjects for the filter dropdown (issue 49). Fails soft: no
+  // subjects, no filter.
+  const subjects = configured && read.ok ? await readMockSubjects(session, read.data) : [];
+
   return (
     <section className="flex flex-col gap-3">
       <BackLink href={`/t/${teacherId}`} mode={mode} />
@@ -52,6 +57,7 @@ export default async function TeacherMocksPage({
         <MockList
           sets={read.ok ? read.data : []}
           failed={!read.ok}
+          subjects={subjects}
           facts={factsRead.ok ? factsRead.data : {}}
           factsFailed={!factsRead.ok}
           teacherId={teacherId}

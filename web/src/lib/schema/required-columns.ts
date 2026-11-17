@@ -27,6 +27,12 @@ export const REQUIRED_COLUMNS = {
     'duration_min',
     'is_free_sample',
     'archived_at',
+    // 0068 (issue 49): the subject/topic tags and the marking override.
+    'kind',
+    'subject_id',
+    'topic_id',
+    'marks_correct',
+    'marks_wrong',
   ],
   papers: [
     'id',

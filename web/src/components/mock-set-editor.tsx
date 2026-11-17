@@ -42,6 +42,8 @@ import {
   StatusChip,
 } from '@/components/teacher-ui';
 import { QuestionForm } from '@/components/teacher-review';
+import { TestTagsForm, useTaxonomyBag } from '@/components/topic-picker';
+import type { TaxonomyOptions } from '@/lib/taxonomy/types';
 import type { BrowserArchiveClient } from '@/lib/archive/types';
 import { createBrowserMocksClient } from '@/lib/mocks/browser-mocks-client';
 import {
@@ -98,6 +100,7 @@ export function MockSetEditor({
   archiveClient,
   mode = DEFAULT_MODE,
   configured = true,
+  taxonomy: taxonomyOptions,
 }: {
   /** Null when there is no such set for this caller. RLS decided that. */
   set: MockSet | null;
@@ -114,7 +117,10 @@ export function MockSetEditor({
   mode?: LangMode;
   /** False when the Supabase env vars are missing. */
   configured?: boolean;
+  /** Subjects and topics of the set's exam, as the server read them (issue 49). */
+  taxonomy?: TaxonomyOptions;
 }) {
+  const taxonomyBag = useTaxonomyBag(taxonomyOptions);
   const fallbackMocks = useMemo(() => createBrowserMocksClient(), []);
   const fallbackQuestions = useMemo(() => createBrowserQuestionsClient(), []);
   const data = client ?? fallbackMocks;
@@ -399,6 +405,23 @@ export function MockSetEditor({
 
                   {openTestId === one.id ? (
                     <div className="flex flex-col gap-2">
+                      {/* Kind, subject or topic and the marks override of this
+                          test (issue 49). Hidden when the subject list is empty. */}
+                      {taxonomyBag ? (
+                        <TestTagsForm
+                          key={one.id}
+                          test={one}
+                          bag={taxonomyBag}
+                          client={data}
+                          mode={mode}
+                          onSaved={(saved) =>
+                            setTestRows((current) =>
+                              current.map((t) => (t.id === saved.id ? { ...t, ...saved } : t)),
+                            )
+                          }
+                        />
+                      ) : null}
+
                       {/* The questions already in this test, each a door back
                           into the form. The number and the Checked state are
                           all a teacher needs to find the one they want. */}
@@ -448,6 +471,7 @@ export function MockSetEditor({
                         fallbackNumber={nextQuestionNumber(openQuestions)}
                         client={questionData}
                         mode={mode}
+                        taxonomy={taxonomyBag}
                         onSaved={(saved) => {
                           setQuestionRows((current) => {
                             const at = current.findIndex((q) => q.id === saved.id);
