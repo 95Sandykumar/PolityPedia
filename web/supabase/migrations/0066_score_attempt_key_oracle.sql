@@ -34,6 +34,33 @@
 -- the close is write-once, and 0031 still owns attempts.score.
 
 -- --------------------------------------------------------------------------
+-- 0. PRECONDITION: 0052_saved_session.sql is applied (ticket 86)
+-- --------------------------------------------------------------------------
+-- Half B reads `attempts.source`, which 0052 adds. The numbering has gaps
+-- (0033, 0042 to 0048, 0051, 0053, 0054 were never written), so a file number
+-- is no proof that 0052 ever ran on a given database.
+--
+-- Without the column this file still APPLIES CLEANLY: plpgsql does not resolve
+-- a column name until the function runs, so the break would surface later as
+-- a failed answer insert on a saved sitting, which reads like a policy bug.
+-- The check is here instead, before anything is replaced, so the migration
+-- stops at once and names the file to apply first.
+do $pre$
+begin
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'attempts'
+      and column_name = 'source'
+  ) then
+    raise exception
+      'migration 0066 needs public.attempts.source; apply 0052_saved_session.sql first';
+  end if;
+end
+$pre$;
+
+-- --------------------------------------------------------------------------
 -- A1. attempt_may_mark(): may the caller learn the verdict of this row?
 -- --------------------------------------------------------------------------
 -- The same read rules question_keys() (0030) and practice_verdict() (0036)

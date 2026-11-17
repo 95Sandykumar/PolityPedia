@@ -537,3 +537,54 @@ describe('0066 honest scoring is unchanged', () => {
     expect(await score(att)).toBe(RIGHT);
   });
 });
+
+/**
+ * Ticket 86: the precondition block at the top of 0066.
+ *
+ * 0066 is NOT applied to the live database yet. Half B reads
+ * `attempts.source`, which 0052_saved_session.sql adds, and plpgsql resolves a
+ * column only when the function RUNS: so on a database that skipped 0052 this
+ * file would apply cleanly and then break at the first saved answer insert,
+ * looking like a policy bug. The `do $pre$` block turns that into one clear
+ * failure at apply time.
+ *
+ * The second test runs THE BLOCK OUT OF THE FILE, with only the column name
+ * swapped, so what is proved is the real guard and not a copy of it.
+ */
+describe('migration 0066 checks its precondition (ticket 86)', () => {
+  const FILE = join(process.cwd(), 'supabase/migrations/0066_score_attempt_key_oracle.sql');
+
+  /** The `do $pre$ ... $pre$;` block, exactly as the file holds it. */
+  function preconditionBlock(): string {
+    const found = /do \$pre\$[\s\S]*?\$pre\$;/.exec(readFileSync(FILE, 'utf8'));
+    expect(found, 'the precondition block is in 0066').not.toBeNull();
+    return (found as RegExpExecArray)[0];
+  }
+
+  it('passes on this database, where 0052 ran first', async () => {
+    const applied = [...db.migrations];
+    const saved = applied.findIndex((one) => one.startsWith('0052'));
+    const oracle = applied.findIndex((one) => one.startsWith('0066'));
+    expect(saved).toBeGreaterThanOrEqual(0);
+    expect(saved).toBeLessThan(oracle);
+
+    const column = await db.admin.query(
+      `select 1 from information_schema.columns
+       where table_schema = 'public' and table_name = 'attempts' and column_name = 'source'`,
+    );
+    expect(column.rows).toHaveLength(1);
+
+    // Re-running the block is a no-op, which is what "applied cleanly" means.
+    await expect(db.admin.query(preconditionBlock())).resolves.toBeTruthy();
+  });
+
+  it('raises when attempts has no such column (0052 never ran)', async () => {
+    const missing = preconditionBlock().replace(
+      "column_name = 'source'",
+      "column_name = 'source_that_0052_never_added'",
+    );
+    expect(missing).toContain('source_that_0052_never_added');
+
+    await expect(db.admin.query(missing)).rejects.toThrow(/apply 0052_saved_session\.sql first/);
+  });
+});

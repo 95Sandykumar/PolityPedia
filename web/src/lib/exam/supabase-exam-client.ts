@@ -76,7 +76,17 @@ export function createSupabaseExamClient(
     };
   }
 
-  /** Any failure is an empty list, never a crash: the page still renders. */
+  /**
+   * A non-ok reply THROWS (ticket 86, from the 1116 review). It used to answer
+   * `[]`, which the callers could not tell from "nothing open", so an expired
+   * token showed a student with an open timed sitting the Start button: a tap
+   * `attempts_one_open_per_test_idx` would then refuse. PostgREST answers 200
+   * with `[]` when there is genuinely no row, so an empty list never needs a
+   * status to say it. `readExamIntro` turns the throw into `state: 'error'`.
+   *
+   * NOT configured is still an empty list: that is a build with no environment
+   * variables, which `isConfigured()` reports on its own.
+   */
   async function rows<T>(table: string, query: string): Promise<T[]> {
     const found = env();
     if (!found) return [];
@@ -86,7 +96,9 @@ export function createSupabaseExamClient(
       headers: headers({ accept: 'application/json' }),
       cache: 'no-store',
     });
-    if (!res.ok) return [];
+    // A fixed message plus the status, never the body: a Postgres message
+    // quotes policy and constraint names.
+    if (!res.ok) throw new Error('Supabase exam read failed with status ' + res.status);
 
     const body = (await res.json()) as unknown;
     return Array.isArray(body) ? (body as T[]) : [];
