@@ -66,15 +66,15 @@ export function nextSchedule(prev: ScheduleState | null, correct: boolean, now: 
 }
 
 /** True when the due date has passed. No date, or garbage, is never due. */
-export function isDue(dueAt: string | null, now: Date): boolean {
-  if (dueAt === null) return false;
+export function isDue(dueAt: string | null | undefined, now: Date): boolean {
+  if (dueAt === null || dueAt === undefined) return false;
   const due = Date.parse(dueAt);
   return Number.isFinite(due) && due <= now.getTime();
 }
 
 interface Schedulable {
   tag: 'wrong' | 'marked';
-  dueAt: string | null;
+  dueAt?: string | null;
 }
 
 /** How many Wrong rows are due. Marked rows have no schedule. */

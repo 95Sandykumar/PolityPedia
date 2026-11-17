@@ -24,6 +24,7 @@
  * response body (a Postgres message quotes policy and constraint names).
  */
 import { readSupabaseEnv, type SupabaseEnv } from '@/lib/auth/env';
+import { nextSchedule, type Schedule } from './schedule';
 import { isSavedTag, type SavedClient, type SavedItem, type SavedTag } from './types';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -35,7 +36,7 @@ const TABLE = '/rest/v1/saved_questions';
  * embedded `questions` row is what lets one request draw the whole tab.
  */
 const COLUMNS =
-  'question_id,tag,created_at,' +
+  'question_id,tag,created_at,due_at,interval_days,repetitions,' +
   'questions(teacher_id,paper_id,test_id,number,stem,options)';
 
 interface QuestionPart {
@@ -51,6 +52,9 @@ interface SavedRow {
   question_id?: unknown;
   tag?: unknown;
   created_at?: unknown;
+  due_at?: unknown;
+  interval_days?: unknown;
+  repetitions?: unknown;
   /** PostgREST returns an embedded one-to-one as an object, or null. */
   questions?: QuestionPart | QuestionPart[] | null;
 }
@@ -112,6 +116,9 @@ export function readSavedRow(raw: SavedRow | null | undefined): SavedItem | null
     questionId,
     tag: raw.tag,
     createdAt: text(raw.created_at),
+    dueAt: text(raw.due_at),
+    intervalDays: whole(raw.interval_days),
+    repetitions: Math.max(0, whole(raw.repetitions) ?? 0),
     teacherId,
     paperId: text(part.paper_id),
     testId: text(part.test_id),
@@ -128,6 +135,17 @@ export interface SupabaseSavedClientOptions {
   userId: string;
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
+  /** The clock, injected in tests. The schedule rule never reads one itself. */
+  now?: () => Date;
+}
+
+/** The three schedule columns, in the shape PostgREST takes. */
+function scheduleColumns(next: Schedule) {
+  return {
+    due_at: next.dueAt,
+    interval_days: next.intervalDays,
+    repetitions: next.repetitions,
+  };
 }
 
 export function createSupabaseSavedClient(
@@ -163,6 +181,48 @@ export function createSupabaseSavedClient(
     if (!isSavedTag(tag)) throw new Error('tag must be wrong or marked');
   }
 
+  const now = options.now ?? (() => new Date());
+
+  /** One Wrong row of the caller, as a URL filter. Same belt and braces as remove. */
+  function wrongRow(questionId: string): string {
+    return (
+      `user_id=eq.${encodeURIComponent(options.userId)}` +
+      `&question_id=eq.${encodeURIComponent(questionId)}&tag=eq.wrong`
+    );
+  }
+
+  async function review(questionId: string, correct: boolean): Promise<void> {
+    checked(questionId, 'wrong');
+    const { url } = required();
+
+    let previous: { intervalDays: number; repetitions: number } | null = null;
+    if (correct) {
+      // A right answer steps up from where the row is, so it is read first.
+      const read = await doFetch(
+        `${url}${TABLE}?select=interval_days,repetitions&${wrongRow(questionId)}&limit=1`,
+        { method: 'GET', headers: headers({ accept: 'application/json' }), cache: 'no-store' },
+      );
+      if (!read.ok) throw new Error('Supabase review read failed with status ' + read.status);
+
+      const rows = (await read.json()) as { interval_days?: unknown; repetitions?: unknown }[];
+      // Not in Saved: nothing to schedule, and nothing is written.
+      if (!Array.isArray(rows) || rows.length === 0) return;
+      const interval = whole(rows[0].interval_days);
+      previous = {
+        intervalDays: interval ?? 1,
+        repetitions: Math.max(0, whole(rows[0].repetitions) ?? 0),
+      };
+    }
+
+    const res = await doFetch(`${url}${TABLE}?${wrongRow(questionId)}`, {
+      method: 'PATCH',
+      headers: headers({ prefer: 'return=minimal' }),
+      body: JSON.stringify(scheduleColumns(nextSchedule(previous, correct, now()))),
+      cache: 'no-store',
+    });
+    if (!res.ok) throw new Error('Supabase review failed with status ' + res.status);
+  }
+
   return {
     isConfigured() {
       return env() !== null;
@@ -195,24 +255,34 @@ export function createSupabaseSavedClient(
       checked(questionId, tag);
       const { url } = required();
 
-      // The idempotent write: `merge-duplicates` turns the key clash into a
-      // no-op update, so the same save twice is one row.
+      // The idempotent write: `ignore-duplicates` is ON CONFLICT DO NOTHING,
+      // so the same save twice is one row. It is not `merge-duplicates` since
+      // 0069: that would UPDATE the key columns, which a student may not.
+      // A Wrong row is born with its first schedule; a Marked row has none.
       const res = await doFetch(`${url}${TABLE}?on_conflict=user_id,question_id,tag`, {
         method: 'POST',
-        headers: headers({ prefer: 'resolution=merge-duplicates,return=minimal' }),
+        headers: headers({ prefer: 'resolution=ignore-duplicates,return=minimal' }),
         body: JSON.stringify({
           // The owner comes from the session, never from an argument.
           // `saved_questions_insert_own` checks it again inside Postgres.
           user_id: options.userId,
           question_id: questionId,
           tag,
+          ...(tag === 'wrong' ? scheduleColumns(nextSchedule(null, false, now())) : {}),
         }),
         cache: 'no-store',
       });
 
       // The status only: the body quotes the Postgres policy by name.
       if (!res.ok) throw new Error('Supabase save failed with status ' + res.status);
+
+      // A wrong answer on a question that was ALREADY saved: the insert above
+      // did nothing, so the reset is a separate write. For a new row it
+      // repeats the same values.
+      if (tag === 'wrong') await review(questionId, false);
     },
+
+    review,
 
     async remove(questionId: string, tag: SavedTag) {
       checked(questionId, tag);

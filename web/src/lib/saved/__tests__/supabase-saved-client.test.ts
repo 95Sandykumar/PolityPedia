@@ -7,11 +7,17 @@
  * gate.
  *
  * The one line that matters most is the save: `on_conflict=user_id,question_id,tag`
- * plus `resolution=merge-duplicates`, which is what makes a wrong answer saved
- * twice ONE row (the key in `0014_saved.sql`).
+ * plus `resolution=ignore-duplicates`, which is what makes a wrong answer saved
+ * twice ONE row (the key in `0014_saved.sql`). It is `ignore`, not `merge`,
+ * since 0069: a merge would UPDATE the key columns, and a student has no
+ * privilege on those. The schedule is moved by a separate PATCH (issue 74).
  */
 import { describe, expect, it, vi } from 'vitest';
 import { createSupabaseSavedClient } from '../supabase-saved-client';
+
+/** Monday 16 Nov 2026, 10:00 India time. */
+const NOW = new Date('2026-11-16T10:00:00+05:30');
+const TOMORROW = new Date('2026-11-17T00:00:00+05:30').toISOString();
 
 const ENV = {
   NEXT_PUBLIC_SUPABASE_URL: 'https://proj.supabase.test/',
@@ -49,6 +55,7 @@ function client(fetchImpl: typeof fetch, env: Record<string, string | undefined>
     userId: STUDENT,
     env,
     fetchImpl,
+    now: () => NOW,
   });
 }
 
@@ -70,18 +77,50 @@ describe('isConfigured', () => {
 });
 
 describe('save', () => {
-  it('upserts on the whole key, so the same save twice is one row', async () => {
+  it('inserts on the whole key and ignores a duplicate, so the same save twice is one row', async () => {
     const { fn, calls } = fakeFetch([{ status: 201 }]);
-    await client(fn).save(QUESTION, 'wrong');
+    await client(fn).save(QUESTION, 'marked');
 
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toContain('/rest/v1/saved_questions');
     expect(calls[0].url).toContain('on_conflict=user_id,question_id,tag');
-    expect(headers(calls[0]).prefer).toContain('resolution=merge-duplicates');
+    expect(headers(calls[0]).prefer).toContain('resolution=ignore-duplicates');
+    expect(headers(calls[0]).prefer).not.toContain('merge-duplicates');
+    // A Marked row has no schedule.
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({
+      user_id: STUDENT,
+      question_id: QUESTION,
+      tag: 'marked',
+    });
+  });
+
+  it('a new wrong row is born due tomorrow (India), interval 1', async () => {
+    const { fn, calls } = fakeFetch([{ status: 201 }, { status: 204 }]);
+    await client(fn).save(QUESTION, 'wrong');
+
     expect(JSON.parse(String(calls[0].init.body))).toEqual({
       user_id: STUDENT,
       question_id: QUESTION,
       tag: 'wrong',
+      due_at: TOMORROW,
+      interval_days: 1,
+      repetitions: 0,
+    });
+  });
+
+  it('a wrong answer on a row already saved resets its schedule with a PATCH', async () => {
+    const { fn, calls } = fakeFetch([{ status: 201 }, { status: 204 }]);
+    await client(fn).save(QUESTION, 'wrong');
+
+    expect(calls).toHaveLength(2);
+    expect(calls[1].init.method).toBe('PATCH');
+    expect(calls[1].url).toContain('user_id=eq.' + STUDENT);
+    expect(calls[1].url).toContain('question_id=eq.' + QUESTION);
+    expect(calls[1].url).toContain('tag=eq.wrong');
+    expect(JSON.parse(String(calls[1].init.body))).toEqual({
+      due_at: TOMORROW,
+      interval_days: 1,
+      repetitions: 0,
     });
   });
 
@@ -159,6 +198,10 @@ describe('list', () => {
         questionId: QUESTION,
         tag: 'wrong',
         createdAt: '2026-11-05T10:00:00+00:00',
+        // No schedule columns in this fixture: not scheduled (issue 74).
+        dueAt: null,
+        intervalDays: null,
+        repetitions: 0,
         teacherId: TEACHER,
         paperId: PAPER,
         testId: null,
