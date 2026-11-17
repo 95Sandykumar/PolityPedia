@@ -33,6 +33,8 @@ import type { MockTest } from '@/lib/mocks/types';
 import { readOk, readWithProbe, type ReadResult } from '@/lib/read-result';
 import { createSupabaseSetAccessClient } from './supabase-set-access-client';
 import { buildMockRows, type MockSetRow } from './types';
+import { createSupabaseTaxonomyClient } from '@/lib/taxonomy/supabase-taxonomy-client';
+import type { Subject } from '@/lib/taxonomy/types';
 
 /** A portfolio page shows a teacher's sets, not a catalogue. */
 const MAX_SETS = 20;
@@ -102,6 +104,31 @@ export async function readMockListResult(
     return buildMockRows({ sets, tests, access: mine, scores });
   }, options.fetchImpl);
 }
+
+/**
+ * The subjects of the exams these sets are for, for the student list's subject
+ * dropdown (issue 49). Fails soft to an empty list: the list then simply has no
+ * subject filter. A student reads only platform subjects (RLS), so this never
+ * touches a teacher's private topic.
+ */
+export async function readMockSubjects(
+  session: AuthSession | null,
+  sets: readonly { examId?: string }[],
+  options: MockListOptions = {},
+): Promise<Subject[]> {
+  if (!session) return [];
+  const examIds = [...new Set(sets.map((one) => one.examId).filter((id): id is string => !!id))];
+  if (examIds.length === 0) return [];
+  const client = createSupabaseTaxonomyClient({
+    accessToken: session.accessToken,
+    userId: session.userId,
+    ...(options.env ? { env: options.env } : {}),
+    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+  });
+  const perExam = await Promise.all(examIds.map((id) => client.listSubjects(id).catch(() => [] as Subject[])));
+  return perExam.flat();
+}
+
 
 /**
  * The same read as a plain list, the pre-54a fail-soft shape.

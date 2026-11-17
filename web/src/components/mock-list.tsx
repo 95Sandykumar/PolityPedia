@@ -74,6 +74,8 @@ import {
 import { createBrowserSetAccessReader } from '@/lib/set-access/browser-access-reader';
 import {
   MOCK_TOPIC_ALL,
+  filterMockTests,
+  type MockKindFilter,
   isTaken,
   mockPlayerPath,
   mockReviewPath,
@@ -85,6 +87,8 @@ import {
 } from '@/lib/set-access/types';
 import { DEFAULT_MODE, plain, type LangMode, type MessageKey } from '@/lib/i18n';
 import type { SetFacts } from '@/lib/set-facts/types';
+import { nameOf, type Subject } from '@/lib/taxonomy/types';
+import { cn } from '@/lib/utils';
 
 /** 48 px tall, the touch-target floor (DESIGN.md section 5). */
 const ACTION =
@@ -207,6 +211,7 @@ export function MockList({
   sets,
   teacherId,
   topics = [],
+  subjects = [],
   mode = DEFAULT_MODE,
   failed = false,
   checkout,
@@ -233,6 +238,11 @@ export function MockList({
    * issue 17-practice-mode only has to read it.
    */
   topics?: readonly MockTopic[];
+  /**
+   * The exam subjects for the subject dropdown (issue 49). EMPTY = no kind
+   * chips and no subject dropdown, so an older caller sees the list as before.
+   */
+  subjects?: readonly Subject[];
   mode?: LangMode;
   /** Injected in tests, so no request to our route is ever real. */
   checkout?: BrowserCheckoutClient;
@@ -255,6 +265,9 @@ export function MockList({
   factsFailed?: boolean;
 }) {
   const [topicId, setTopicId] = useState<string>(MOCK_TOPIC_ALL);
+  /** The kind chip and the subject dropdown (issue 49). */
+  const [kindFilter, setKindFilter] = useState<MockKindFilter>('all');
+  const [subjectFilter, setSubjectFilter] = useState<string>(MOCK_TOPIC_ALL);
   const [attemptMode, setAttemptMode] = useState<AttemptMode>('practice');
   /** The coupon box per set. Empty is the normal case, not a mistake. */
   const [coupons, setCoupons] = useState<Record<string, string>>({});
@@ -381,8 +394,62 @@ export function MockList({
     );
   }
 
+  // The kind chip and the subject dropdown narrow the TESTS inside each set; a
+  // set with no match left is hidden (issue 49). No subjects = no filters.
+  const filtering = kindFilter !== 'all' || subjectFilter !== MOCK_TOPIC_ALL;
+  const shownSets = filtering
+    ? sets
+        .map((one) => ({ ...one, tests: filterMockTests(one.tests, kindFilter, subjectFilter) }))
+        .filter((one) => one.tests.length > 0)
+    : sets;
+
   return (
     <div className="flex flex-col gap-4">
+      {subjects.length > 0 ? (
+        <div className={`${CARD} flex flex-col gap-3 p-4`}>
+          <div role="group" aria-label={plain('tag.kind', mode)} className="flex flex-wrap gap-2">
+            {(['all', 'full', 'subject', 'topic'] as const).map((one) => (
+              <button
+                key={one}
+                type="button"
+                aria-pressed={kindFilter === one}
+                onClick={() => setKindFilter(one)}
+                className={cn(
+                  kindFilter === one ? SWITCH_ON : SWITCH_OFF,
+                  'min-w-20 flex-none border border-border',
+                )}
+              >
+                {plain(
+                  one === 'all'
+                    ? 'tag.filterAll'
+                    : one === 'full'
+                      ? 'tag.kindFull'
+                      : one === 'subject'
+                        ? 'tag.kindSubject'
+                        : 'tag.kindTopic',
+                  mode,
+                )}
+              </button>
+            ))}
+          </div>
+          <select
+            id="mock-subject"
+            name="subject"
+            value={subjectFilter}
+            aria-label={plain('tag.subject', mode)}
+            onChange={(event) => setSubjectFilter(event.target.value)}
+            className={FIELD}
+          >
+            <option value={MOCK_TOPIC_ALL}>{plain('tag.allSubjects', mode)}</option>
+            {subjects.map((one) => (
+              <option key={one.id} value={one.id}>
+                {nameOf(one, mode)}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+
       {/* Above the list, in DESIGN.md's order: topic, then mode. */}
       <div className={`${CARD} flex flex-col gap-3 p-4`}>
         <label htmlFor="mock-topic" className="text-sm leading-5 font-medium">
@@ -429,8 +496,14 @@ export function MockList({
         </fieldset>
       </div>
 
-      {sets.map((set) => {
-        const taken = set.tests.filter((test) => isTaken(test)).length;
+      {filtering && shownSets.length === 0 ? (
+        <p role="status" className="text-muted-foreground">
+          {plain('tag.noMatch', mode)}
+        </p>
+      ) : null}
+
+      {shownSets.map((set) => {
+        const taken =set.tests.filter((test) => isTaken(test)).length;
         const total = set.tests.length;
         /**
          * The set the SERVER sent, plus anything a server read has told us
