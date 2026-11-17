@@ -85,6 +85,7 @@ describe('a mock test in practice mode', () => {
     // Question 2: wrong (-1).
     fireEvent.click(options()[1]);
     fireEvent.click(finish());
+    fireEvent.click(screen.getByTestId('player-confirm-yes'));
 
     expect(screen.getByTestId('player-score')).toHaveTextContent('3 / 8');
     expect(onFinish).toHaveBeenCalledWith(3);
@@ -126,6 +127,7 @@ describe('a mock test in practice mode', () => {
     fireEvent.click(next());
     fireEvent.click(options()[1]);
     fireEvent.click(finish());
+    fireEvent.click(screen.getByTestId('player-confirm-yes'));
 
     expect(screen.getByTestId('player-score')).toHaveTextContent('1 / 2');
     expect(onFinish).toHaveBeenCalledWith(1);

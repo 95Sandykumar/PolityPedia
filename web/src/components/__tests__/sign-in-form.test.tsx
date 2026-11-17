@@ -306,3 +306,47 @@ describe('SignInForm: resend (issue 64-signin-errors-and-resend)', () => {
     expect(screen.getByText(/स्पैम/)).toBeInTheDocument();
   });
 });
+
+describe('return path (issue 65-join-link-survives-sign-in)', () => {
+  it('carries the return path on the Google link', () => {
+    render(<SignInForm client={fakeClient()} returnTo="/join/ABC234" />);
+    expect(screen.getByRole('link', { name: 'Continue with Google' })).toHaveAttribute(
+      'href',
+      '/auth/google?next=%2Fjoin%2FABC234',
+    );
+  });
+
+  it('sends the student back to the join link after the code is verified', async () => {
+    const onSignedIn = vi.fn();
+    render(<SignInForm client={fakeClient()} returnTo="/join/ABC234" onSignedIn={onSignedIn} />);
+    const code = await reachCodeStep();
+    type(code, '123456');
+    fireEvent.click(signInButton());
+    await waitFor(() => expect(onSignedIn).toHaveBeenCalledWith('/join/ABC234'));
+  });
+
+  it('goes Home when there is no return path', async () => {
+    const onSignedIn = vi.fn();
+    render(<SignInForm client={fakeClient()} onSignedIn={onSignedIn} />);
+    const code = await reachCodeStep();
+    type(code, '123456');
+    fireEvent.click(signInButton());
+    await waitFor(() => expect(onSignedIn).toHaveBeenCalledWith('/'));
+  });
+
+  it.each([['//evil.com'], ['https://evil.com'], ['javascript:alert(1)'], ['/\evil.com'], ['/%2F%2Fevil.com']])(
+    'ignores a hostile return path %s on both sign-in methods',
+    async (hostile) => {
+      const onSignedIn = vi.fn();
+      render(<SignInForm client={fakeClient()} returnTo={hostile} onSignedIn={onSignedIn} />);
+      expect(screen.getByRole('link', { name: 'Continue with Google' })).toHaveAttribute(
+        'href',
+        '/auth/google',
+      );
+      const code = await reachCodeStep();
+      type(code, '123456');
+      fireEvent.click(signInButton());
+      await waitFor(() => expect(onSignedIn).toHaveBeenCalledWith('/'));
+    },
+  );
+});

@@ -111,6 +111,7 @@ function playAndFinish(): void {
   fireEvent.click(options()[1]);
   fireEvent.click(next());
   fireEvent.click(finish());
+  fireEvent.click(screen.getByTestId('player-confirm-yes'));
 }
 
 describe('QuestionPlayer, the result page', () => {

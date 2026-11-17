@@ -22,6 +22,12 @@
  * screen says "You are in", the batch's free sets are already open. There is
  * no second button.
  *
+ * ISSUE 65: the page reads `join_preview()` on the server and passes it in, so
+ * the student sees WHOSE batch this is (teacher, batch, free sets) and that the
+ * teacher will see their scores BEFORE tapping Join. No preview (an unknown
+ * code, a failed read) draws the plain form, so a failed read never blocks a
+ * join. After joining, the button opens THAT teacher's mock tests.
+ *
  * The `BrowserBatchesClient` is a prop so the test can inject a fake: no real
  * network call and no key in any test (web/CLAUDE.md).
  */
@@ -33,6 +39,7 @@ import { createBrowserBatchesClient } from '@/lib/batches/browser-batches-client
 import {
   normalizeJoinCode,
   type BrowserBatchesClient,
+  type JoinPreview,
 } from '@/lib/batches/types';
 import { DEFAULT_MODE, labels, plain, type LangMode, type MessageKey } from '@/lib/i18n';
 
@@ -54,6 +61,7 @@ export function JoinBatch({
   client,
   mode = DEFAULT_MODE,
   configured = true,
+  preview = null,
 }: {
   /** The code out of `/join/<code>`, or empty when the student came by hand. */
   code: string;
@@ -61,6 +69,8 @@ export function JoinBatch({
   mode?: LangMode;
   /** False when the Supabase env vars are missing. */
   configured?: boolean;
+  /** Who is behind this link, read on the server. Null draws the plain form. */
+  preview?: JoinPreview | null;
 }) {
   const fallback = useMemo(() => createBrowserBatchesClient(), []);
   const data = client ?? fallback;
@@ -105,6 +115,9 @@ export function JoinBatch({
     }
   }
 
+  // This teacher's tests when we know them, the list otherwise.
+  const mocksHref = preview ? `/t/${encodeURIComponent(preview.teacherId)}/mocks` : '/teachers';
+
   if (joined) {
     return (
       <section className="flex flex-col gap-4">
@@ -114,7 +127,7 @@ export function JoinBatch({
           {plain('join.done', mode)}
         </p>
         {/* Straight on to what the batch just unlocked. B3: no prefetch. */}
-        <Link href="/teachers" prefetch={false} className={PRIMARY_BUTTON + ' text-center leading-[3rem]'}>
+        <Link href={mocksHref} prefetch={false} className={PRIMARY_BUTTON + ' text-center leading-[3rem]'}>
           {plain('join.mocks', mode)}
         </Link>
       </section>
@@ -126,6 +139,8 @@ export function JoinBatch({
       <IconChip Icon={UsersRound} size="lg" />
       <Title mode={mode} />
       <p className="text-base leading-6 text-muted-foreground">{plain('join.hint', mode)}</p>
+
+      {preview ? <PreviewCard preview={preview} mode={mode} /> : null}
 
       {problem ? (
         <p role="alert" className={`${CARD} text-wrong`}>
@@ -159,6 +174,61 @@ export function JoinBatch({
         {plain(busy ? 'join.joining' : 'join.join', mode)}
       </button>
     </form>
+  );
+}
+
+function Line({ keyName, mode }: { keyName: MessageKey; mode: LangMode }) {
+  return (
+    <>
+      {labels(keyName, mode).map((line, index) => (
+        <span key={line} className={index === 0 ? 'block' : 'block text-xs'}>
+          {line}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** Whose batch this is. Names and titles are the teacher's own words, so they are not translated. */
+function PreviewCard({ preview, mode }: { preview: JoinPreview; mode: LangMode }) {
+  return (
+    <div className={`${CARD} flex flex-col gap-3`}>
+      <dl className="flex flex-col gap-2">
+        <div>
+          <dt className="text-sm font-medium text-muted-foreground">
+            <Line keyName="join.teacher" mode={mode} />
+          </dt>
+          <dd className="text-base font-medium text-foreground">{preview.teacherName}</dd>
+        </div>
+        <div>
+          <dt className="text-sm font-medium text-muted-foreground">
+            <Line keyName="join.batch" mode={mode} />
+          </dt>
+          <dd className="text-base font-medium text-foreground">{preview.batchName}</dd>
+        </div>
+        <div>
+          <dt className="text-sm font-medium text-muted-foreground">
+            <Line keyName="join.freeSets" mode={mode} />
+          </dt>
+          <dd className="text-base text-foreground">
+            {preview.setTitles.length > 0 ? (
+              <ul className="flex flex-col gap-1">
+                {preview.setTitles.map((title) => (
+                  <li key={title}>{title}</li>
+                ))}
+              </ul>
+            ) : (
+              <span className="text-muted-foreground">
+                <Line keyName="join.noFreeSets" mode={mode} />
+              </span>
+            )}
+          </dd>
+        </div>
+      </dl>
+      <p className="text-sm leading-5 text-muted-foreground">
+        <Line keyName="join.scoresSeen" mode={mode} />
+      </p>
+    </div>
   );
 }
 

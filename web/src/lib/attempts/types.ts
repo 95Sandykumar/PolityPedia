@@ -182,6 +182,42 @@ export function readAnswerUpsert(body: unknown): AnswerUpsert | null {
   };
 }
 
+/** Our own route the Start tap posts to (ticket 59-start-screen). */
+export const ATTEMPT_START_PATH = '/api/attempts/start';
+
+/** What a Start tap asks for: ONE parent, and an optional topic. */
+export interface AttemptStart {
+  testId: string | null;
+  paperId: string | null;
+  topicId: string | null;
+}
+
+/**
+ * Validate a start body, or null.
+ *
+ * Exactly one parent, ids checked before they reach a REST URL. PRACTICE ONLY:
+ * a body that asks for `exam` is refused, because an exam sitting starts a
+ * clock and has its own route (`/api/tests/<id>/start`).
+ */
+export function readAttemptStart(body: unknown): AttemptStart | null {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+  const raw = body as Record<string, unknown>;
+
+  if (raw.mode !== undefined && raw.mode !== 'practice') return null;
+
+  const id = (value: unknown): string | null | undefined => {
+    if (value === undefined || value === null) return null;
+    return typeof value === 'string' && UUID_RE.test(value) ? value : undefined;
+  };
+  const testId = id(raw.testId);
+  const paperId = id(raw.paperId);
+  const topicId = id(raw.topicId);
+  if (testId === undefined || paperId === undefined || topicId === undefined) return null;
+  if ((testId === null) === (paperId === null)) return null;
+
+  return { testId, paperId, topicId };
+}
+
 /** Validate a submit body: the attempt id plus the score. */
 export interface AttemptSubmit {
   attemptId: string;
@@ -236,6 +272,21 @@ export interface AttemptsClient {
     mode: AttemptMode;
     topicId?: string | null;
   }): Promise<Attempt>;
+  /**
+   * READ ONLY twins of the two calls above (ticket 59-start-screen): the open
+   * sitting, or null, and never an insert, so a page view writes nothing.
+   * Optional for the same reason `openOrStartForTest` is.
+   */
+  findOpenForPaper?(input: {
+    paperId: string;
+    mode: AttemptMode;
+    topicId?: string | null;
+  }): Promise<Attempt | null>;
+  findOpenForTest?(input: {
+    testId: string;
+    mode: AttemptMode;
+    topicId?: string | null;
+  }): Promise<Attempt | null>;
   /** The answers already in that sitting, so the player opens where it was. */
   listAnswers(attemptId: string): Promise<Map<string, AttemptAnswer>>;
   /** The idempotent upsert. Safe to call with the same answer twice (A1). */

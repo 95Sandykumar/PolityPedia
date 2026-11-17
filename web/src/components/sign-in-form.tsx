@@ -16,6 +16,8 @@ import { BookOpenCheck, Mail, ShieldCheck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { IconChip } from '@/components/student-ui';
 import { createBrowserAuthClient } from '@/lib/auth/browser-auth-client';
+import { HOME_PATH } from '@/lib/auth/guard';
+import { RETURN_PARAM, safeReturnPath } from '@/lib/auth/return-path';
 import { queryErrorKey, reasonKey, reasonOf } from '@/lib/auth/sign-in-errors';
 import type { BrowserAuthClient } from '@/lib/auth/types';
 import { DEFAULT_MODE, labels, plain, type LangMode, type MessageKey } from '@/lib/i18n';
@@ -64,19 +66,30 @@ export function SignInForm({
   configured = true,
   onSignedIn,
   initialError,
+  returnTo,
 }: {
   client?: BrowserAuthClient;
   mode?: LangMode;
   /** False when the Supabase env vars are missing. */
   configured?: boolean;
-  /** Called after a successful verify. Defaults to a reload of Home. */
-  onSignedIn?: () => void;
+  /** Called with the destination after a successful verify. Defaults to a page load of it. */
+  onSignedIn?: (to: string) => void;
   /**
    * The raw `?error=` value the Google callback sent. Only the five known
    * values show a message; anything else is ignored (issue 64-signin-errors-and-resend).
    */
   initialError?: string;
+  /**
+   * Where to go after sign-in, from `/sign-in?next=` (issue 65-join-link-survives-sign-in).
+   * Checked HERE again with `safeReturnPath`, whatever the page already did:
+   * a hostile value is dropped and the student goes Home.
+   */
+  returnTo?: string;
 }) {
+  const destination = safeReturnPath(returnTo);
+  const googleHref = destination
+    ? GOOGLE_PATH + '?' + RETURN_PARAM + '=' + encodeURIComponent(destination)
+    : GOOGLE_PATH;
   const fallback = useMemo(() => createBrowserAuthClient(), []);
   const auth = client ?? fallback;
 
@@ -154,8 +167,9 @@ export function SignInForm({
     setResent(false);
     try {
       await auth.verifyEmailCode(email.trim(), code);
-      if (onSignedIn) onSignedIn();
-      else window.location.assign('/');
+      const to = destination ?? HOME_PATH;
+      if (onSignedIn) onSignedIn(to);
+      else window.location.assign(to);
     } catch (error) {
       setFailure(reasonKey(reasonOf(error)));
     } finally {
@@ -178,7 +192,7 @@ export function SignInForm({
 
       {step === 'email' ? (
         <div className="flex flex-col gap-4 rounded-[10px] border border-border bg-card p-4">
-          <a href={GOOGLE_PATH} aria-label={plain('auth.google', mode)} className={OUTLINE_BUTTON}>
+          <a href={googleHref} aria-label={plain('auth.google', mode)} className={OUTLINE_BUTTON}>
             <span>
               <Lines keyName="auth.google" mode={mode} />
             </span>

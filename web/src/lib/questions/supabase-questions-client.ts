@@ -40,6 +40,9 @@ import type {
   QuestionsClient,
 } from './types';
 
+/** A saved sitting holds at most 50 questions (0052); this is the read's own bound. */
+const MAX_BY_IDS = 200;
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const QUESTIONS = '/rest/v1/questions';
@@ -156,6 +159,15 @@ export function createSupabaseQuestionsClient(
       // and a wrong list is worse than a short one.
       if (topicId !== null && !UUID_RE.test(topicId)) return [];
       return listByParent('test_id', testId, topicId, read);
+    },
+
+    // Issue 73-practise-saved-session: the questions of a saved sitting come
+    // from many papers and tests. Ids that are not uuids are DROPPED, never put
+    // in a URL, and the list is bounded like every other read here.
+    async listByIds(ids: readonly string[], read: QuestionReadOptions = {}) {
+      const clean = [...new Set(ids.filter((id) => UUID_RE.test(id)))].slice(0, MAX_BY_IDS);
+      if (clean.length === 0) return [];
+      return listWhere(`id=in.(${clean.join(',')})`, read);
     },
 
     readKeys,
@@ -302,14 +314,24 @@ export function createSupabaseQuestionsClient(
     topicId: string | null = null,
     read: QuestionReadOptions = {},
   ): Promise<Question[]> {
-    const raw = await rows<QuestionRow>(
-      QUESTIONS,
-      `select=${QUESTION_COLUMNS}` +
-        `&${column}=eq.${encodeURIComponent(id)}` +
+    return listWhere(
+      `${column}=eq.${encodeURIComponent(id)}` +
         // F-E4's topic filter (issue 17-practice-mode). Postgres does the
         // filtering, so one topic is one small request.
-        (topicId === null ? '' : `&topic_id=eq.${encodeURIComponent(topicId)}`) +
-        '&order=number.asc',
+        (topicId === null ? '' : `&topic_id=eq.${encodeURIComponent(topicId)}`),
+      read,
+    );
+  }
+
+  /**
+   * One filtered read in number order, then the key material if asked. The
+   * filter is built from literals and uuids that passed `UUID_RE`, never from
+   * a string a caller supplied.
+   */
+  async function listWhere(filter: string, read: QuestionReadOptions): Promise<Question[]> {
+    const raw = await rows<QuestionRow>(
+      QUESTIONS,
+      `select=${QUESTION_COLUMNS}&${filter}&order=number.asc`,
     );
 
     const out: Question[] = [];

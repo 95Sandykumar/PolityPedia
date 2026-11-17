@@ -20,6 +20,7 @@
  * response body.
  */
 import { readSupabaseEnv, type SupabaseEnv } from '@/lib/auth/env';
+import { selectList } from '@/lib/schema/required-columns';
 import { isPaperStatus, type NewPaper, type Paper, type PapersClient } from './types';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,8 +28,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const TABLE = '/rest/v1/papers';
 
 /** Never `select=*`, so a column added later cannot leak by accident. */
-const COLUMNS =
-  'id,teacher_id,exam_id,year,month,label,pdf_questions_path,pdf_solutions_path,status,archived_at';
+const COLUMNS = selectList('papers');
 
 /** Newest paper first, which is the order a student wants them in. */
 const ORDER = '&order=exam_id.asc,year.desc,month.desc,label.asc';

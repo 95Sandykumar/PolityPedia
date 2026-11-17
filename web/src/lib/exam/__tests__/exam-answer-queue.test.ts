@@ -26,6 +26,7 @@ import {
   readHeldAnswers,
   type QueueStorage,
 } from '../exam-answer-queue';
+import { ExamRequestError } from '../browser-exam-client';
 import type { ExamAnswer } from '../types';
 
 const ATTEMPT = '11111111-1111-4111-8111-111111111111';
@@ -377,5 +378,145 @@ describe('the screen', () => {
       answer(Q1, 0),
       answer(Q2, 1),
     ]);
+  });
+});
+
+// --------------------------------------------------------------------------
+// Ticket 58b: what the server refuses for good, and what only waits
+// --------------------------------------------------------------------------
+describe('an answer the server refuses (58b)', () => {
+  it('drops an answer the route calls malformed (400), and flush returns 0', async () => {
+    const { storage, map } = fakeStorage();
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage,
+      save: async () => {
+        throw new ExamRequestError(400);
+      },
+    });
+
+    await queue.push(answer(Q1, 0));
+
+    expect(await queue.flush()).toBe(0);
+    expect(queue.pending()).toBe(0);
+    // Gone from the phone as well, so a reload does not bring it back.
+    expect(map.has(examQueueKey(ATTEMPT))).toBe(false);
+  });
+
+  it('carries on with the next answer after dropping one', async () => {
+    const sent: ExamAnswer[] = [];
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage: null,
+      save: async (one) => {
+        if (one.questionId === Q1) throw new ExamRequestError(400);
+        sent.push(one);
+      },
+    });
+
+    // Held with the net down, then released.
+    queue.stop();
+    await queue.push(answer(Q1, 0));
+    await queue.push(answer(Q2, 1));
+    queue.start();
+
+    expect(await queue.flush()).toBe(0);
+    expect(sent).toEqual([answer(Q2, 1)]);
+  });
+
+  // R1: a signed-out student must not lose a single answer.
+  it.each([401, 403, 408, 429, 500, 502, 503])(
+    'HOLDS the answer on a %i reply, so flush returns 1 (R1)',
+    async (status) => {
+      const { storage, map } = fakeStorage();
+      const queue = createExamAnswerQueue({
+        attemptId: ATTEMPT,
+        storage,
+        save: async () => {
+          throw new ExamRequestError(status);
+        },
+      });
+
+      await queue.push(answer(Q1, 0));
+
+      expect(await queue.flush()).toBe(1);
+      expect(readHeldAnswers(map.get(examQueueKey(ATTEMPT)) ?? null, ATTEMPT)).toEqual([
+        answer(Q1, 0),
+      ]);
+    },
+  );
+
+  it('HOLDS the answer when fetch itself throws', async () => {
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage: null,
+      save: async () => {
+        throw new TypeError('Failed to fetch');
+      },
+    });
+
+    await queue.push(answer(Q1, 0));
+
+    expect(await queue.flush()).toBe(1);
+  });
+
+  it('sends the held answer once the student signs back in (401 then 200)', async () => {
+    let signedIn = false;
+    const sent: ExamAnswer[] = [];
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage: null,
+      save: async (one) => {
+        if (!signedIn) throw new ExamRequestError(401);
+        sent.push(one);
+      },
+    });
+
+    await queue.push(answer(Q1, 0));
+    expect(await queue.flush()).toBe(1);
+
+    signedIn = true;
+    expect(await queue.flush()).toBe(0);
+    expect(sent).toEqual([answer(Q1, 0)]);
+  });
+});
+
+describe('start and clear (58b)', () => {
+  it('stop() can be undone by start(), so a StrictMode remount sends again', async () => {
+    const sent: ExamAnswer[] = [];
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage: null,
+      save: async (one) => {
+        sent.push(one);
+      },
+    });
+
+    queue.stop();
+    queue.start();
+    await queue.push(answer(Q1, 0));
+
+    expect(sent).toEqual([answer(Q1, 0)]);
+  });
+
+  it('clear() empties the line and the phone, and tells the listeners', async () => {
+    const { storage, map } = fakeStorage();
+    const queue = createExamAnswerQueue({
+      attemptId: ATTEMPT,
+      storage,
+      save: async () => {
+        throw new ExamRequestError(502);
+      },
+    });
+    await queue.push(answer(Q1, 0));
+    const heard = vi.fn();
+    queue.subscribe(heard);
+
+    queue.clear();
+
+    expect(queue.pending()).toBe(0);
+    expect(map.has(examQueueKey(ATTEMPT))).toBe(false);
+    expect(heard).toHaveBeenCalled();
+    expect(await queue.flush()).toBe(0);
   });
 });

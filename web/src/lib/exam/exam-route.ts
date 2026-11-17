@@ -49,6 +49,12 @@ export interface ExamLoadOptions {
   topicId: string | null;
   /** The student's saved language, for the exam name in the heading. */
   langMode: LangMode;
+  /**
+   * Ticket 59. True (the default) creates or resumes the sitting, which is the
+   * start of the clock and belongs behind POST /start. False is READ ONLY: the
+   * open sitting, else the latest submitted one, and never an insert.
+   */
+  start?: boolean;
 }
 
 export interface ExamLoadInput {
@@ -118,8 +124,11 @@ function guardAnswerKey(load: ExamLoad): ExamLoad {
  * The exam payload: the questions, the timed sitting, its answers so far, the
  * exam's marking and the heading.
  *
- * The sitting is CREATED (or resumed) by the read, which is what makes opening
- * this route the start of the clock: `deadline_at = now + duration`.
+ * Whether the sitting is CREATED is the caller's choice (ticket 59), made in
+ * the route file through `ExamLoadOptions.start`. GET /load is READ ONLY: it
+ * finds the open sitting, else the latest submitted one. Only POST /start
+ * creates or resumes, which is the start of the clock:
+ * `deadline_at = now + duration`.
  */
 export async function handleExamLoad({
   testId,
@@ -158,6 +167,37 @@ export async function handleExamLoad({
     // Fixed message: the thrown error may quote a policy.
     return { status: 502, body: { error: 'load failed' } };
   }
+}
+
+/**
+ * The Start action (ticket 59-start-screen-and-submit-confirm).
+ *
+ * A page view writes nothing, so the sitting and its clock begin HERE, on the
+ * student's tap. Same read and same answer-key guard as the load route; what
+ * differs is the verb (POST) and where the topic rides (the body). Creates the
+ * open sitting or resumes it, so a second tap, a double tap and a retry after a
+ * dropped reply all land in the same row with the same deadline.
+ */
+export async function handleExamStart(input: {
+  testId: string;
+  /** The parsed JSON body, or anything at all: only `topic` is read. */
+  body: unknown;
+  session: AuthSession | null;
+  langMode: LangMode;
+  load: ExamLoadInput['load'];
+}): Promise<ExamLoadReply> {
+  const topic =
+    input.body !== null && typeof input.body === 'object'
+      ? (input.body as { topic?: unknown }).topic
+      : undefined;
+
+  return handleExamLoad({
+    testId: input.testId,
+    query: { mode: EXAM_MODE, topic: typeof topic === 'string' ? topic : undefined },
+    session: input.session,
+    langMode: input.langMode,
+    load: input.load,
+  });
 }
 
 /**

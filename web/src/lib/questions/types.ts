@@ -367,6 +367,14 @@ export interface QuestionsClient {
     options?: QuestionReadOptions,
   ): Promise<Question[]>;
   /**
+   * These questions and no others, in number order (issue
+   * 73-practise-saved-session): the questions of a saved sitting come from many
+   * papers and tests, so no one parent fits. The ids only NARROW what Postgres
+   * already lets the caller read; ids that are not uuids are dropped, and the
+   * list is bounded. Optional like `listForTest`, so a fake does not need it.
+   */
+  listByIds?(ids: readonly string[], options?: QuestionReadOptions): Promise<Question[]>;
+  /**
    * `question_keys()`: the answer key for questions the caller has already
    * read, and the only route to it since `0030_exam_key_lock.sql` took the
    * column privilege away (issue 30-exam-key-lock).

@@ -16,6 +16,8 @@
  * Nothing here reads `fetch`, env or Supabase at import time, so the build
  * still works with no environment variables (web/CLAUDE.md).
  */
+import { after } from 'next/server';
+import { hasMalformedIdFilter, readFailureRoute, reportReadFailure } from '@/lib/schema/read-alert';
 
 /**
  * The outcome of one student read.
@@ -44,6 +46,8 @@ export interface ReadProbe {
   fetchImpl: typeof fetch;
   /** True once a request answered a non-ok status, or threw. */
   failed(): boolean;
+  /** The FIRST request that answered a non-ok status (issue 55), or null. */
+  firstFailure(): { url: string; status: number } | null;
 }
 
 /**
@@ -52,13 +56,17 @@ export interface ReadProbe {
  */
 export function createReadProbe(base?: typeof fetch): ReadProbe {
   let failed = false;
+  let first: { url: string; status: number } | null = null;
 
   const fetchImpl: typeof fetch = async (...args) => {
     try {
       const res = await (base ?? fetch)(...args);
       // A 404 on a REST collection is a broken URL, not an empty table, so
       // every non-ok status counts. The status itself never reaches the UI.
-      if (!res.ok) failed = true;
+      if (!res.ok) {
+        failed = true;
+        first ??= { url: requestUrl(args[0]), status: res.status };
+      }
       return res;
     } catch (error) {
       failed = true;
@@ -66,7 +74,13 @@ export function createReadProbe(base?: typeof fetch): ReadProbe {
     }
   };
 
-  return { fetchImpl, failed: () => failed };
+  return { fetchImpl, failed: () => failed, firstFailure: () => first };
+}
+
+function requestUrl(input: Parameters<typeof fetch>[0]): string {
+  if (typeof input === 'string') return input;
+  if (input instanceof URL) return input.href;
+  return input.url;
 }
 
 /**
@@ -79,14 +93,47 @@ export function createReadProbe(base?: typeof fetch): ReadProbe {
 export async function readWithProbe<T>(
   run: (fetchImpl: typeof fetch) => Promise<T>,
   base?: typeof fetch,
+  report: ReadFailureReporter = reportReadFailure,
 ): Promise<ReadResult<T>> {
   const probe = createReadProbe(base);
+  let result: ReadResult<T>;
   try {
     const data = await run(probe.fetchImpl);
-    return probe.failed() ? readFailed<T>() : readOk(data);
+    result = probe.failed() ? readFailed<T>() : readOk(data);
   } catch {
     // The reason is deliberately dropped here. It is a server-side detail and
     // the student's message names no table, column or key.
-    return readFailed<T>();
+    result = readFailed<T>();
+  }
+  // Fire and forget: the student's error page never waits for an alert write.
+  if (!result.ok) runAfterResponse(tellTheTeam(probe, report));
+  return result;
+}
+
+/** Issue 55: one throttled admin alert per failed route. Never throws. */
+type ReadFailureReporter = (failure: { route: string; code: number }) => Promise<unknown>;
+
+/**
+ * Keep an already-running task alive past the response when Next can (`after`),
+ * and just let it run when there is no request scope (tests, scripts). The task
+ * has its own catch, so neither path can leave an unhandled rejection.
+ */
+function runAfterResponse(task: Promise<void>): void {
+  try {
+    after(task);
+  } catch {
+    // No request scope. The promise is already running; nothing to await.
+  }
+}
+
+async function tellTheTeam(probe: ReadProbe, report: ReadFailureReporter): Promise<void> {
+  const first = probe.firstFailure();
+  if (!first) return;
+  // A 400 from a garbage id in the URL is the student's typing, not our schema.
+  if (first.status === 400 && hasMalformedIdFilter(first.url)) return;
+  try {
+    await report({ route: readFailureRoute(first.url), code: first.status });
+  } catch {
+    // An alert that cannot be written must not change what the student sees.
   }
 }

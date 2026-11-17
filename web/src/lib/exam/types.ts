@@ -210,6 +210,28 @@ export function gridState(answer: AttemptAnswer | undefined): GridState {
   return answer.chosenIdx === null ? 'unseen' : 'answered';
 }
 
+/**
+ * The three numbers the submit confirm shows (ticket 59-start-screen-and-submit-confirm).
+ *
+ * Read from the same answers the player holds, so they match what is stored:
+ * `answered` is a question with a chosen option, `marked` is a question
+ * flagged for later (answered or not), and `unanswered` is every question
+ * without a chosen option, so `answered + unanswered` is the whole paper.
+ */
+export function submitCounts(
+  questions: readonly { id: string }[],
+  answers: ReadonlyMap<string, AttemptAnswer>,
+): { answered: number; marked: number; unanswered: number } {
+  let answered = 0;
+  let marked = 0;
+  for (const one of questions) {
+    const answer = answers.get(one.id);
+    if (answer?.chosenIdx !== null && answer?.chosenIdx !== undefined) answered += 1;
+    if (answer?.marked) marked += 1;
+  }
+  return { answered, marked, unanswered: questions.length - answered };
+}
+
 export function gridStates(
   questions: readonly { id: string }[],
   answers: ReadonlyMap<string, AttemptAnswer>,
@@ -319,6 +341,30 @@ export interface ExamLoad {
 }
 
 /**
+ * What the exam START SCREEN needs (ticket 59-start-screen-and-submit-confirm).
+ *
+ * Built by a READ ONLY server read: no sitting exists yet, so there is no
+ * clock and no question text on the page, only how many questions and how
+ * long. `resume` means a sitting is already open, so the screen skips the
+ * intro and offers Resume.
+ */
+export type ExamIntroState =
+  | 'ready'
+  | 'resume'
+  | 'locked'
+  | 'archived'
+  | 'error'
+  | 'unconfigured';
+
+export interface ExamIntro {
+  state: ExamIntroState;
+  questionCount: number;
+  durationMin: number;
+  marking: Marking;
+  heading: string;
+}
+
+/**
  * GET our own load route.
  *
  * `mode=exam` is always written out, even though the route could default to
@@ -366,6 +412,16 @@ export interface ExamClient {
     topicId: string | null;
     durationMin: number;
   }): Promise<Attempt>;
+  /**
+   * The open timed sitting for this test and topic, or null. READ ONLY: it
+   * never inserts, so a page view starts no clock (ticket 59-start-screen).
+   */
+  findOpenExam(input: { testId: string; topicId: string | null }): Promise<Attempt | null>;
+  /**
+   * The open sitting, else the latest SUBMITTED one, else null. READ ONLY.
+   * The load route uses it, so re-reading after submit never creates a sitting.
+   */
+  findLatestExam(input: { testId: string; topicId: string | null }): Promise<Attempt | null>;
   /** The idempotent upsert, keyed (attempt_id, question_id). No verdict (A1). */
   saveExamAnswer(answer: ExamAnswer): Promise<void>;
   /**
@@ -429,4 +485,15 @@ export interface ExamAnswerQueue {
   subscribe(listener: () => void): () => void;
   /** Stop sending. Called on unmount (B6). What is held stays on the phone. */
   stop(): void;
+  /**
+   * Undo `stop()`. Called on mount, so React's StrictMode (mount, cleanup,
+   * mount over the same queue) leaves a queue that still sends (58b).
+   */
+  start(): void;
+  /**
+   * Forget everything held, in memory and on the phone. Called once the
+   * sitting is submitted (58b): the paper is closed, so a held answer can
+   * never be accepted and must not come back on the next page load.
+   */
+  clear(): void;
 }

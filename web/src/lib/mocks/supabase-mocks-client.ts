@@ -28,6 +28,7 @@
  * constraint names).
  */
 import { readSupabaseEnv, type SupabaseEnv } from '@/lib/auth/env';
+import { selectList } from '@/lib/schema/required-columns';
 import {
   canBeFreeSample,
   DEFAULT_SHARE_PCT,
@@ -49,8 +50,8 @@ const TEACHERS = '/rest/v1/teachers';
 const PUBLISH = '/rest/v1/rpc/publish_mock_set';
 
 /** Never `select=*`, so a column added later cannot leak by accident. */
-const SET_COLUMNS = 'id,teacher_id,exam_id,title,price_inr,status,archived_at';
-const TEST_COLUMNS = 'id,set_id,title,position,duration_min,is_free_sample,archived_at';
+const SET_COLUMNS = selectList('mock_sets');
+const TEST_COLUMNS = selectList('mock_tests');
 
 /**
  * The Postgres error codes `publish_mock_set()` raises -> the NAME the route

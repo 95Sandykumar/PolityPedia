@@ -48,12 +48,14 @@ import {
   type AttemptAnswer,
   type AttemptResult,
 } from '@/lib/attempts/types';
+import { SubmitConfirm } from '@/components/submit-confirm';
 import { createExamAnswerQueue } from '@/lib/exam/exam-answer-queue';
 import {
   AUTO_SUBMIT_TRIES,
   RETRY_MS,
   gridState,
   remainingMs,
+  submitCounts,
   timerLabel,
   timerTone,
   type BrowserExamClient,
@@ -69,6 +71,22 @@ import type { Question } from '@/lib/questions/types';
 type OptionState = 'idle' | 'chosen' | 'right' | 'wrong';
 
 const CARD = 'rounded-[10px] border border-border bg-card p-3';
+
+/** How long the close waits for the last flush once the clock is out (58b). */
+const DEADLINE_FLUSH_MS = 6_000;
+
+/**
+ * `work`, or `fallback` after `ms`, whichever comes first. The timer is always
+ * cleared, so it never outlives the call. `work` is not cancelled: the queue
+ * keeps its own send going, and `clear()` after the close forgets the rest.
+ */
+function raceTimeout<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
 
 const OPTION_BASE =
   'flex min-h-14 w-full items-center gap-3 rounded-[10px] border px-3 py-2 text-left ' +
@@ -184,6 +202,12 @@ export function ExamPlayer({
   const [gridOpen, setGridOpen] = useState(false);
   const [submitted, setSubmitted] = useState(revealed);
   const [submitting, setSubmitting] = useState(false);
+  /**
+   * Submit asks first (ticket 59). True while the confirm card is up. Only the
+   * student's own tap on Submit opens it: the clock's auto-submit calls
+   * `submit()` directly, because a student who is out of time has no choice.
+   */
+  const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState(false);
   const [finalScore, setFinalScore] = useState<number | null>(revealed ? score : null);
   /** The result page, once the read behind it answers. Null until then. */
@@ -233,6 +257,8 @@ export function ExamPlayer({
   const total = questions.length;
   const question = questions[Math.min(index, Math.max(total - 1, 0))];
   /** The same question with its key, once there is one. Matched by ID. */
+  const counts = useMemo(() => submitCounts(questions, answers), [questions, answers]);
+
   const reviewed = useMemo(
     () => (question ? (keyed?.find((one) => one.id === question.id) ?? null) : null),
     [keyed, question],
@@ -250,6 +276,11 @@ export function ExamPlayer({
    */
   const sending = useRef(false);
   const submit = useCallback(async (): Promise<boolean> => {
+    // READ FROM THE CLOCK, NOT FROM THE CALLER (58b review). The Submit button
+    // and the auto-submit are the same function, so a student who taps Submit
+    // after auto-submit gave up (offline at 00:00, signal back at 00:06) must
+    // get the same deadline rule, not a gate that refuses for ever.
+    const atDeadline = remainingMs(deadlineAt, now()) === 0;
     if (submitted) return true;
     if (sending.current) return false;
     sending.current = true;
@@ -262,9 +293,22 @@ export function ExamPlayer({
        * closed. `score_attempt()` marks whatever rows exist at the moment it
        * runs, so submitting over a held answer would hand the student a score
        * for a paper they did not sit. Better a message they can act on.
+       *
+       * EXCEPT AT THE DEADLINE (ticket 58b). Postgres stops taking answers at
+       * exactly that moment (`0018_exam_mode.sql`) but `score_attempt()` still
+       * works, so an answer held now is one the server will refuse for ever.
+       * Gating the close on it would leave the sitting open and unscored for
+       * good, so the clock's submit tries ONE flush (an answer held only by a
+       * dead signal may still get through) and then closes anyway. The held
+       * answer is lost either way; this only stops it taking the score too.
        */
-      const stillHeld = await queue.flush();
-      if (stillHeld > 0) {
+      // At the deadline the flush is BOUNDED: a fetch that never answers (a
+      // phone on a dead radio) must not hold the close, and `sending`, for
+      // ever. After DEADLINE_FLUSH_MS the close goes ahead without it.
+      const stillHeld = atDeadline
+        ? await raceTimeout(queue.flush(), DEADLINE_FLUSH_MS, queue.pending())
+        : await queue.flush();
+      if (stillHeld > 0 && !atDeadline) {
         setUnsaved(stillHeld);
         sending.current = false;
         return false;
@@ -273,6 +317,9 @@ export function ExamPlayer({
       const got = await client.submit(attemptId);
       setFinalScore(got);
       setSubmitted(true);
+      // The paper is closed, so nothing held can ever be accepted. Clearing it
+      // stops the retry timer and keeps it off the phone for the next load.
+      queue.clear();
       // The key arrives HERE, after the sitting is closed, and only because
       // Postgres now has a `submitted_at`.
       const fresh = await client.load().catch(() => null);
@@ -287,7 +334,7 @@ export function ExamPlayer({
     } finally {
       setSubmitting(false);
     }
-  }, [attemptId, client, queue, submitted]);
+  }, [attemptId, client, deadlineAt, now, queue, submitted]);
 
   // The clock. One interval, and it stops itself once the paper is in.
   useEffect(() => {
@@ -375,8 +422,14 @@ export function ExamPlayer({
    * THE SAME EFFECT FLUSHES ON MOUNT, which is how a RELOAD finishes what the
    * closed tab started. On unmount the queue is stopped (B6), and what is
    * still held stays on the phone for the next page load.
+   *
+   * `start()` FIRST (58b). `next.config.ts` has `reactStrictMode: true`, so in
+   * development React runs mount, cleanup, mount over this SAME queue, and the
+   * cleanup's `stop()` used to be permanent: after it no answer was ever sent.
+   * In production the effect runs once and `start()` is a no-op.
    */
   useEffect(() => {
+    queue.start();
     setHeldIds(queue.waiting());
     const off = queue.subscribe(() => setHeldIds(queue.waiting()));
     void queue.flush();
@@ -751,6 +804,23 @@ export function ExamPlayer({
         </p>
       ) : null}
 
+      {/* The submit confirm (ticket 59). Three counts, then Confirm or Back.
+          The counts come from the answers on screen, which is what the queue
+          is sending, so they match what is stored once Confirm flushes. */}
+      {confirming && !submitted ? (
+        <SubmitConfirm
+          counts={counts}
+          mode={mode}
+          testId="exam-confirm"
+          busy={submitting}
+          onBack={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false);
+            void submit();
+          }}
+        />
+      ) : null}
+
       {/* Sticky bottom action bar (DESIGN.md section 5), with the safe area. */}
       <div
         className="sticky bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-10 -mx-4 grid grid-cols-2 items-stretch gap-2 border-t border-border bg-background px-4 py-2 md:-mx-6 md:px-6"
@@ -802,7 +872,7 @@ export function ExamPlayer({
           <button
             type="button"
             data-testid="exam-submit"
-            onClick={() => void submit()}
+            onClick={() => setConfirming(true)}
             disabled={submitting}
             className={last ? `${PRIMARY} order-4 col-span-2` : `${OUTLINE} order-4`}
           >

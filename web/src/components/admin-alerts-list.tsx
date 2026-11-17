@@ -40,6 +40,7 @@ import {
   type ReconcileAlertRow,
   type ReconcileKind,
 } from '@/lib/ledger/types';
+import { isReadFailedAlert } from '@/lib/schema/read-alert-subject';
 import { DEFAULT_MODE, plain, type LangMode, type MessageKey } from '@/lib/i18n';
 import {
   Banner,
@@ -80,7 +81,8 @@ const SEVERITY_KEY: Record<Severity, MessageKey> = {
   low: 'adminAlerts.sevLow',
 };
 
-function severityOf(kind: string): Severity {
+function severityOf(kind: string, subject = ''): Severity {
+  if (isReadFailedAlert(kind, subject)) return 'high';
   return isReconcileKind(kind) ? SEVERITY[kind] : 'medium';
 }
 
@@ -121,7 +123,12 @@ const KIND_LABELS: Record<ReconcileKind, { name: MessageKey; detail: MessageKey 
 /** The words for a kind, or the GENERIC pair when this build has none. */
 const UNKNOWN_LABELS = { name: 'alerts.kindUnknown', detail: 'alerts.detailUnknown' } as const;
 
-function kindLabels(kind: string): { name: MessageKey; detail: MessageKey } {
+function kindLabels(kind: string, subject = ''): { name: MessageKey; detail: MessageKey } {
+  // A read failure is filed as `bad_event` (issue 55, no migration), so only
+  // its subject prefix says what it really is.
+  if (isReadFailedAlert(kind, subject)) {
+    return { name: 'alerts.kindReadFailed', detail: 'alerts.detailReadFailed' };
+  }
   return isReconcileKind(kind) ? KIND_LABELS[kind] : UNKNOWN_LABELS;
 }
 
@@ -249,7 +256,7 @@ export function AdminAlertsList({
       {rows !== null && rows.length > 0 ? (
         <ul className="flex flex-col gap-3">
           {rows.map((row) => {
-            const severity = severityOf(row.kind);
+            const severity = severityOf(row.kind, row.subject);
             const differ = row.expectedPaise !== row.actualPaise;
             return (
               <li key={row.id} className={CARD + ' flex flex-col'}>
@@ -264,7 +271,7 @@ export function AdminAlertsList({
                       {plain(SEVERITY_KEY[severity], mode)}
                     </Chip>
                     <span className="min-w-0 text-lg leading-6 font-bold">
-                      <Lines keyName={kindLabels(row.kind).name} mode={mode} />
+                      <Lines keyName={kindLabels(row.kind, row.subject).name} mode={mode} />
                     </span>
                   </div>
                   <span className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -341,7 +348,7 @@ export function AdminAlertsList({
                     <div className="flex min-w-0 flex-col gap-1">
                       <span className="text-sm font-bold">{plain('alerts.detail', mode)}</span>
                       <span className="text-base">
-                        <Lines keyName={kindLabels(row.kind).detail} mode={mode} />
+                        <Lines keyName={kindLabels(row.kind, row.subject).detail} mode={mode} />
                       </span>
                     </div>
                   </div>

@@ -238,3 +238,20 @@ describe('when it goes wrong', () => {
     }
   });
 });
+
+describe('the note that Plans do not open a teacher mock set (issue 62)', () => {
+  it('says so in one line, in English', () => {
+    render(<PlanPicker {...harness()} />);
+    expect(screen.getByText('Plans do not unlock a teacher\'s mock sets.')).toBeTruthy();
+  });
+
+  it('says so in Hindi too', () => {
+    render(<PlanPicker {...harness()} mode="hi" />);
+    expect(screen.getByText('प्लान से किसी शिक्षक के मॉक सेट नहीं खुलते।')).toBeTruthy();
+  });
+
+  it('keeps the line when payments are not configured', () => {
+    render(<PlanPicker {...harness()} configured={false} />);
+    expect(screen.getByText('Plans do not unlock a teacher\'s mock sets.')).toBeTruthy();
+  });
+});

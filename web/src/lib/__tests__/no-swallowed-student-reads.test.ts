@@ -40,6 +40,11 @@ const FILES = [
   'src/lib/practice/student-page.ts',
   'src/lib/saved/student-page.ts',
   'src/lib/set-access/student-page.ts',
+  // Issue 62. Both read with a probe-free `throw` on any non-ok status, and
+  // the one soft read (the question count) reports `questionCountFailed`
+  // instead of returning an empty list. Neither needs an ALLOWED entry.
+  'src/lib/set-facts/reader.ts',
+  'src/lib/purchases/my-purchases.ts',
   'src/lib/videos/page-data.ts',
   'src/lib/posts/server-posts.ts',
   'src/app/(student)/_data/student-ui-data.ts',
@@ -65,7 +70,11 @@ const ALLOWED: Record<string, { readonly count: number; readonly why: string }> 
   // renders either way.
   'src/lib/attempts/student-page.ts#readPracticeData': {
     count: 2,
-    why: 'practice player: no sitting already has its own message, not an empty state',
+    why: 'practice player: no sitting already has its own message, not an empty state (the ticket 59 open-sitting look-up is NOT swallowed: it sets readFailed)',
+  },
+  'src/lib/exam/student-page.ts#readExamIntro': {
+    count: 3,
+    why: 'ticket 59 start screen: the question read that fails is flagged as state error, never locked; the open-sitting look-up failure is state error too; the rest only change wording',
   },
   'src/lib/exam/student-page.ts#readExamLoad': {
     count: 7,
@@ -73,7 +82,7 @@ const ALLOWED: Record<string, { readonly count: number; readonly why: string }> 
   },
   'src/lib/practice/student-page.ts#readMockPracticeData': {
     count: 4,
-    why: 'mock player: same shape as readExamLoad',
+    why: 'mock player: same shape as readExamLoad (the ticket 59 open-sitting look-up sets readFailed, never swallowed)',
   },
 
   // Not a list and not an empty state: the student's own language. A failed

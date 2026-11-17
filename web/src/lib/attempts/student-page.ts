@@ -44,6 +44,8 @@ export interface PracticeData {
    * Map, so it crosses the server boundary unchanged.
    */
   answers: [string, AttemptAnswer][];
+  /** Ticket 59: the open-sitting look-up threw. The page says so, not "locked". */
+  readFailed?: boolean;
 }
 
 /**
@@ -57,12 +59,28 @@ export async function readPracticeData(
   session: AuthSession | null,
   paperId: string,
   mode: AttemptMode = 'practice',
+  { start = true }: { start?: boolean } = {},
 ): Promise<PracticeData> {
   if (!session) return { questions: [], attempt: null, answers: [] };
 
   const questions = await readPaperQuestions(session, paperId);
 
   const client = attemptsClient(session);
+
+  // Ticket 59: the play PAGE passes `start: false`. It only looks for an open
+  // sitting (so the screen can say Resume) and writes nothing; the sitting is
+  // created by the Start tap at `/api/attempts/start`.
+  if (!start) {
+    // A look-up that FAILS is an error, not "no sitting open" (the page says
+    // "Could not start" instead of offering a Start that would write blind).
+    try {
+      const open = (await client.findOpenForPaper?.({ paperId, mode })) ?? null;
+      return { questions, attempt: open, answers: [] };
+    } catch {
+      return { questions, attempt: null, answers: [], readFailed: true };
+    }
+  }
+
   const attempt = await client
     .openOrStartForPaper({ paperId, mode })
     .catch(() => null);

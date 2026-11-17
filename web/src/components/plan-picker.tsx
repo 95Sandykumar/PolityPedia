@@ -172,6 +172,10 @@ export function PlanPicker({
       <p className="text-sm text-muted-foreground">
         <Lines keyName="mePlans.hint" mode={mode} />
       </p>
+      {/* Issue 62: a plan is not the way to open a teacher's mock set. */}
+      <p className="text-sm font-medium">
+        <Lines keyName="mePlans.notMocks" mode={mode} />
+      </p>
 
       {!configured && (
         <p
