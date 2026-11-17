@@ -24,6 +24,7 @@ import type { AttemptAnswer } from '@/lib/attempts/types';
 import type { LangMode } from '@/lib/i18n';
 import type { Marking } from '@/lib/practice/types';
 import type { Question } from '@/lib/questions/types';
+import { createBrowserReviewClient } from '@/lib/saved/browser-review-client';
 import { createBrowserSavedClient } from '@/lib/saved/browser-saved-client';
 import type { SavedTag } from '@/lib/saved/types';
 
@@ -36,6 +37,7 @@ export function PracticePlayer({
   startedAnswers,
   nextHref = null,
   reviewHref = null,
+  scheduleReviews = false,
 }: {
   questions: readonly Question[];
   attemptId: string;
@@ -52,8 +54,15 @@ export function PracticePlayer({
   nextHref?: string | null;
   /** Where the result page's "Review mistakes" goes (ticket 57b). */
   reviewHref?: string | null;
+  /**
+   * True only for the saved practise sitting (issue 74): a right answer then
+   * moves that question up the 1, 3, 7 day review ladder. Off everywhere else,
+   * so an ordinary sitting makes no extra request per right answer.
+   */
+  scheduleReviews?: boolean;
 }) {
   const client = useMemo(() => createBrowserAttemptsClient(), []);
+  const reviewClient = useMemo(() => createBrowserReviewClient(), []);
   /** The Saved list writer (issue 14-saved-list). Holds no key either. */
   const savedClient = useMemo(() => createBrowserSavedClient(), []);
 
@@ -99,6 +108,15 @@ export function PracticePlayer({
         // same question writes the same row again and nothing is lost.
         void savedClient.setSaved(questionId, tag, saved).catch(() => {});
       }}
+      onRight={
+        scheduleReviews
+          ? (questionId: string) => {
+              // Same rule as the save above: a failed schedule never stops the
+              // sitting, and the next right answer simply moves it up then.
+              void reviewClient.recordAnswer(questionId, true).catch(() => {});
+            }
+          : undefined
+      }
       onFinish={(score) =>
         client.submit({ attemptId, score }).catch(() => {
           // The score is on screen either way. Re-opening the paper resumes
