@@ -1,6 +1,6 @@
 ---
 id: 58b-exam-queue-fixes
-status: blocked
+status: done
 type: afk
 depends_on: [58-exam-answer-queue]
 ---

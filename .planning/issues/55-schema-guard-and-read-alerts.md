@@ -1,6 +1,6 @@
 ---
 id: 55-schema-guard-and-read-alerts
-status: blocked
+status: done
 type: afk
 depends_on: [54-visible-read-errors]
 ---

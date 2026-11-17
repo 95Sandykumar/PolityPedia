@@ -1,6 +1,6 @@
 ---
 id: 85-score-attempt-key-oracle
-status: todo
+status: done
 type: afk
 depends_on: [73-practise-saved-session]
 ---
