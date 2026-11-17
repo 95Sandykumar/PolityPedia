@@ -40,6 +40,8 @@ import {
   type MockSetsClient,
   type MockTest,
   type MockTestDraft,
+  type MockTestTags,
+  isMockTestKind,
 } from './types';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -99,11 +101,22 @@ interface TestRow {
   position?: unknown;
   duration_min?: unknown;
   is_free_sample?: unknown;
+  kind?: unknown;
+  subject_id?: unknown;
+  topic_id?: unknown;
+  marks_correct?: unknown;
+  marks_wrong?: unknown;
   archived_at?: unknown;
 }
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+/** PostgREST sends numeric as a number or a string. null stays null (= exam default). */
+function marksOf(value: unknown): number | null {
+  const n = typeof value === 'string' ? Number(value) : value;
+  return typeof n === 'number' && Number.isFinite(n) ? n : null;
 }
 
 function whole(value: unknown): number | null {
@@ -150,6 +163,15 @@ function readTestRow(raw: TestRow): MockTest | null {
     // Fails CLOSED: anything that is not exactly `true` is a PAID test, so a
     // broken row never gives a test away.
     isFreeSample: raw.is_free_sample === true,
+    ...(isMockTestKind(raw.kind)
+      ? {
+          kind: raw.kind,
+          subjectId: text(raw.subject_id),
+          topicId: text(raw.topic_id),
+          marksCorrect: marksOf(raw.marks_correct),
+          marksWrong: marksOf(raw.marks_wrong),
+        }
+      : {}),
     ...(text(raw.archived_at) ? { archivedAt: text(raw.archived_at) } : {}),
   };
 }
@@ -366,6 +388,46 @@ export function createSupabaseMocksClient(
       const first = Array.isArray(body) ? (body[0] as TestRow) : (body as TestRow);
       const stored = readTestRow(first ?? {});
       if (!stored) throw new Error('Supabase mock test save returned no row');
+      return stored;
+    },
+
+    async saveTestTags(testId: string, tags: MockTestTags) {
+      const { url } = required();
+      if (!UUID_RE.test(testId)) throw new Error('test id must be a uuid');
+
+      const res = await doFetch(
+        `${url}${TESTS}?id=eq.${encodeURIComponent(testId)}&select=${TEST_COLUMNS}`,
+        {
+          method: 'PATCH',
+          headers: headers({ accept: 'application/json', prefer: 'return=representation' }),
+          body: JSON.stringify({
+            kind: tags.kind,
+            subject_id: tags.subjectId,
+            topic_id: tags.topicId,
+            marks_correct: tags.marksCorrect,
+            marks_wrong: tags.marksWrong,
+          }),
+          cache: 'no-store',
+        },
+      );
+
+      // 400/403/409: the 0068 trigger or a CHECK refused the tag (another
+      // teacher's private topic, a topic outside the subject). Named, so the
+      // route answers 400 without reading a Postgres message.
+      if (res.status === 400 || res.status === 403 || res.status === 409) {
+        throw Object.assign(new Error('that tag is not allowed'), {
+          name: 'MockTestTagRefused',
+        });
+      }
+      if (!res.ok) {
+        throw new Error('Supabase mock test tag save failed with status ' + res.status);
+      }
+
+      const body = (await res.json()) as unknown;
+      const first = Array.isArray(body) ? (body[0] as TestRow) : (body as TestRow);
+      // An empty array means RLS hid the row: somebody else's test.
+      const stored = readTestRow(first ?? {});
+      if (!stored) throw new Error('Supabase mock test tag save returned no row');
       return stored;
     },
 

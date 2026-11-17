@@ -200,6 +200,10 @@ export function createSupabaseQuestionsClient(
         teacher_explanation: edit.teacherExplanation,
         lang: edit.lang,
         checked: edit.checked,
+        // Tags (0068): only sent when the edit carries them. The trigger
+        // refuses another teacher's private topic.
+        ...(edit.topicId !== undefined ? { topic_id: edit.topicId } : {}),
+        ...(edit.subjectId !== undefined ? { subject_id: edit.subjectId } : {}),
       };
 
       const existing = edit.id;

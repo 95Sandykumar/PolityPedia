@@ -127,8 +127,8 @@ describe('subjects and topics visibility', () => {
   it('every signed-in user reads subjects and platform topics', async () => {
     const seen = await db.asUser(student, async (sql) => {
       const s = await sql.query('select 1 from public.subjects');
-      const t = await sql.query('select id from public.topics');
-      return { subjects: s.rows.length, topics: t.rows.map((r: { id: string }) => r.id) };
+      const t = await sql.query<{ id: string }>('select id from public.topics');
+      return { subjects: s.rows.length, topics: t.rows.map((r) => r.id) };
     });
     expect(seen.subjects).toBeGreaterThan(0);
     expect(seen.topics).toContain(platformTopic);

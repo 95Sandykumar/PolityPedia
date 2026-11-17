@@ -32,7 +32,7 @@ describe('runSchemaCheck', () => {
 
   it('without DATABASE_URL, checks the migration files and says so', async () => {
     const rows = ['batches', 'mock_sets', 'mock_tests', 'papers'].flatMap((t) =>
-      ['id', 'teacher_id', 'exam_id', 'name', 'join_code', 'title', 'price_inr', 'status', 'set_id', 'position', 'duration_min', 'is_free_sample', 'year', 'month', 'label', 'pdf_questions_path', 'pdf_solutions_path', 'archived_at'].map((c) => ({ table_name: t, column_name: c })),
+      ['id', 'teacher_id', 'exam_id', 'name', 'join_code', 'title', 'price_inr', 'status', 'set_id', 'position', 'duration_min', 'is_free_sample', 'year', 'month', 'label', 'pdf_questions_path', 'pdf_solutions_path', 'archived_at', 'kind', 'subject_id', 'topic_id', 'marks_correct', 'marks_wrong'].map((c) => ({ table_name: t, column_name: c })),
     );
     const local = vi.fn(async () => session(rows));
     const result = await runSchemaCheck({}, { connect: vi.fn(), local });
