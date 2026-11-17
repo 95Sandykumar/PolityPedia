@@ -36,6 +36,7 @@ import { CARD, IconChip } from '@/components/student-ui';
 import { createBrowserFollowsClient } from '@/lib/follows/browser-follows-client';
 import { examLabels, type Exam } from '@/lib/exams/types';
 import { tilePath, type BrowserFollowsClient, type TileSlug } from '@/lib/follows/types';
+import { TeacherChannels, type PublicChannelsView } from '@/components/teacher-channels';
 import { nextExamLines, type NextExam } from '@/lib/teacher-exams/types';
 import { DEFAULT_MODE, labels, plain, type LangMode, type MessageKey } from '@/lib/i18n';
 import type { PublicTeacher, TeacherCard } from '@/lib/teachers/types';
@@ -71,9 +72,12 @@ export function TeacherPortfolio({
   nextExam = null,
   counts,
   exams = [],
+  channels,
   mode = DEFAULT_MODE,
   configured = true,
 }: {
+  /** YouTube / Instagram of this teacher (issue 46). Missing or empty draws nothing. */
+  channels?: PublicChannelsView;
   /**
    * A `TeacherCard` carries `hasFreeSample`, which lights the badge on the
    * Mocks tile (issue 67-teachers-filter-and-free-badge). A plain
@@ -180,6 +184,8 @@ export function TeacherPortfolio({
             ))}
           </div>
         ) : null}
+
+        {channels ? <TeacherChannels channels={channels} mode={mode} /> : null}
 
         {exams.length > 0 ? (
           <div className="flex flex-col gap-2">
