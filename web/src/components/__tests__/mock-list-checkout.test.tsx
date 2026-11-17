@@ -93,7 +93,13 @@ function draw(h: Harness) {
 }
 
 const unlock = () => screen.getByRole('button', { name: 'Unlock Rs 399' });
-const coupon = () => screen.getByRole('textbox', { name: 'Coupon code (optional)' });
+/** The box is behind a "Have a coupon?" tap (issue 68), so open it first. */
+const coupon = () => {
+  const box = screen.queryByRole('textbox', { name: 'Coupon code (optional)' });
+  if (box) return box;
+  fireEvent.click(screen.getByRole('button', { name: 'Have a coupon?' }));
+  return screen.getByRole('textbox', { name: 'Coupon code (optional)' });
+};
 
 describe('checkout.js is not loaded until the tap', () => {
   it('puts no gateway script on the page while the list just sits there', () => {
@@ -232,6 +238,8 @@ describe('Hindi', () => {
       />,
     );
 
+    // The box opens on the Hindi "Have a coupon?" (issue 68).
+    fireEvent.click(screen.getByRole('button', { name: 'कूपन है?' }));
     expect(screen.getByRole('textbox', { name: 'कूपन कोड (ज़रूरी नहीं)' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'खोलें ₹399' }));
