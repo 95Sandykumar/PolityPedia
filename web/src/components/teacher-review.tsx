@@ -38,6 +38,13 @@ import {
   PRIMARY_BUTTON,
   QUIET_BUTTON as QUIET,
 } from '@/components/teacher-ui';
+import {
+  TopicPicker,
+  useTaxonomyBag,
+  type Tag,
+  type TaxonomyBag,
+} from '@/components/topic-picker';
+import type { TaxonomyOptions } from '@/lib/taxonomy/types';
 import { paperDownloadPath, type Paper } from '@/lib/papers/types';
 import { isSplitFailure } from '@/lib/split/types';
 import { createBrowserQuestionsClient } from '@/lib/questions/browser-questions-client';
@@ -127,7 +134,10 @@ export function TeacherReview({
   live,
   mode = DEFAULT_MODE,
   configured = true,
+  taxonomy: taxonomyOptions,
 }: {
+  /** Subjects and topics of the paper's exam, as the server read them (issue 49). */
+  taxonomy?: TaxonomyOptions;
   /** Null when there is no such paper for this caller. RLS decided that. */
   paper: Paper | null;
   /** The paper's questions, as the server read them. Drafts included. */
@@ -141,6 +151,7 @@ export function TeacherReview({
   configured?: boolean;
 }) {
   const router = useRouter();
+  const taxonomy = useTaxonomyBag(taxonomyOptions);
 
   const fallbackClient = useMemo(() => createBrowserQuestionsClient(), []);
   const data = client ?? fallbackClient;
@@ -351,6 +362,7 @@ export function TeacherReview({
             client={data}
             mode={mode}
             onSaved={onSaved}
+            taxonomy={taxonomy}
           />
         </div>
       </div>
@@ -559,6 +571,7 @@ export function QuestionForm({
   client,
   mode,
   onSaved,
+  taxonomy,
 }: {
   /**
    * Which parent the question hangs on: a past paper OR a mock test, never
@@ -572,7 +585,13 @@ export function QuestionForm({
   client: BrowserQuestionsClient;
   mode: LangMode;
   onSaved: (saved: Question) => void;
+  /** Subjects and topics to tag the question with (issue 49). Absent = no pickers. */
+  taxonomy?: TaxonomyBag;
 }) {
+  const [tag, setTag] = useState<Tag>({
+    subjectId: question?.subjectId ?? null,
+    topicId: question?.topicId ?? null,
+  });
   const [number, setNumber] = useState(String(question?.number ?? fallbackNumber));
   const [stem, setStem] = useState(question?.stem ?? '');
   const [options, setOptions] = useState<string[]>(() =>
@@ -620,6 +639,9 @@ export function QuestionForm({
         // One question is written in one language. `both` is a display mode.
         lang: question?.lang ?? (mode === 'hi' ? 'hi' : 'en'),
         checked,
+        // Only sent when the pickers are on screen, so a screen without them
+        // leaves the stored tags alone.
+        ...(taxonomy ? { subjectId: tag.subjectId, topicId: tag.topicId } : {}),
       });
       setDone(true);
       onSaved(saved);
@@ -705,6 +727,16 @@ export function QuestionForm({
           className={AREA}
         />
       </Field>
+
+      {taxonomy ? (
+        <TopicPicker
+          bag={taxonomy}
+          value={tag}
+          onChange={setTag}
+          mode={mode}
+          idPrefix={`q-${question?.id ?? 'new'}`}
+        />
+      ) : null}
 
       {/* The sticky save bar. It rides the bottom of the screen above the
           phone's nav while the form is on screen, so Save is never a long

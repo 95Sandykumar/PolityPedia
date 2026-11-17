@@ -15,6 +15,7 @@
 import { MockSetEditor } from '@/components/mock-set-editor';
 import { readStudentContext } from '@/lib/follows/student-page';
 import { readMockSet, readMockSetData, readMyShare } from '@/lib/mocks/teacher-page';
+import { readTaxonomy } from '@/lib/taxonomy/teacher-page';
 
 export default async function TeacherMockSetPage({
   params,
@@ -33,9 +34,11 @@ export default async function TeacherMockSetPage({
   // Fails soft: a Supabase hiccup shows "Mock set not found", never a 500.
   const set = await readMockSet(session, setId);
 
-  const [{ tests, questions }, sharePct] = await Promise.all([
+  const [{ tests, questions }, sharePct, taxonomy] = await Promise.all([
     set ? readMockSetData(session, set.id) : Promise.resolve({ tests: [], questions: [] }),
     readMyShare(session),
+    // The exam's subjects and topics for the per-test and per-question tags (issue 49).
+    readTaxonomy(session, set?.examId ?? null),
   ]);
 
   return (
@@ -45,6 +48,7 @@ export default async function TeacherMockSetPage({
       questions={questions}
       sharePct={sharePct}
       mode={mode}
+      taxonomy={taxonomy}
     />
   );
 }

@@ -19,6 +19,7 @@ import { TeacherReview } from '@/components/teacher-review';
 import { readStudentContext } from '@/lib/follows/student-page';
 import { papersClient } from '@/lib/papers/teacher-page';
 import { readReviewData } from '@/lib/questions/teacher-page';
+import { readTaxonomy } from '@/lib/taxonomy/teacher-page';
 
 export default async function TeacherPaperReviewPage({
   params,
@@ -43,7 +44,16 @@ export default async function TeacherPaperReviewPage({
     ? await readReviewData(session, paper.id)
     : { questions: [], job: null };
 
+  // The exam's subjects and topics for the per-question tags (issue 49).
+  const taxonomy = await readTaxonomy(session, paper?.examId ?? null);
+
   return (
-    <TeacherReview paper={paper} questions={questions} job={job} mode={mode} />
+    <TeacherReview
+      paper={paper}
+      questions={questions}
+      job={job}
+      mode={mode}
+      taxonomy={taxonomy}
+    />
   );
 }
