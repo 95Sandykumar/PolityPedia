@@ -26,6 +26,7 @@ function client(overrides: Partial<SavedClient> = {}): SavedClient {
     list: vi.fn(async () => []),
     save: vi.fn(async (_questionId: string, _tag: SavedTag) => {}),
     remove: vi.fn(async (_questionId: string, _tag: SavedTag) => {}),
+    review: vi.fn(async (_questionId: string, _correct: boolean) => {}),
     ...overrides,
   };
 }

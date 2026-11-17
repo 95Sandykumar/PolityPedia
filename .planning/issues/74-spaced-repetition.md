@@ -1,6 +1,6 @@
 ---
 id: 74-spaced-repetition
-status: todo
+status: done
 type: afk
 depends_on: [73-practise-saved-session]
 ---

@@ -410,6 +410,10 @@ export const dictionary = {
     'saved.sessionMissing': 'This sitting is not available.',
     'saved.sessionLocked': 'An exam is open, so answers stay closed. Finish the exam first.',
     'saved.sessionFailed': 'Could not open this sitting. Try again.',
+    // Issue 74-spaced-repetition: wrong questions come back on a schedule.
+    // {n} is replaced in every language line, so `both` mode stays right.
+    'saved.due': '{n} due',
+    'saved.dueTag': 'Due',
     // Videos: YouTube links, thumbnail and title, Show / No show
     // (issue 08-videos-tile, V6, PRD F-C1 and F-C2).
     'videos.title': 'Videos',
@@ -1304,6 +1308,8 @@ export const dictionary = {
     'saved.sessionMissing': 'यह अभ्यास उपलब्ध नहीं है।',
     'saved.sessionLocked': 'परीक्षा खुली है, इसलिए उत्तर बंद हैं। पहले परीक्षा पूरी करें।',
     'saved.sessionFailed': 'यह अभ्यास नहीं खुल सका। फिर कोशिश करें।',
+    'saved.due': '{n} दोहराने हैं',
+    'saved.dueTag': 'दोहराएँ',
     'videos.title': 'वीडियो',
     'videos.link': 'YouTube लिंक',
     'videos.hint': 'YouTube लिंक पेस्ट करें। हम थंबनेल और नाम दिखाते हैं।',

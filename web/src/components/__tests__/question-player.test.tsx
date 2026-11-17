@@ -476,6 +476,27 @@ describe('QuestionPlayer: the Saved list (issue 14-saved-list)', () => {
     expect(tagged).toEqual([]);
   });
 
+  it('a right answer is reported to onRight, a wrong one is not (issue 74)', () => {
+    const onRight = vi.fn();
+    const queue = createAnswerQueue({ save: async () => {} });
+    render(
+      <QuestionPlayer
+        questions={[Q1, Q2]}
+        attemptId={ATTEMPT}
+        queue={queue}
+        onRight={onRight}
+      />,
+    );
+
+    // Q1 correctIdx is 1: option A is wrong, option B is right.
+    clickOption(0);
+    expect(onRight).not.toHaveBeenCalled();
+
+    clickOption(1);
+    expect(onRight).toHaveBeenCalledTimes(1);
+    expect(onRight).toHaveBeenCalledWith(Q1.id);
+  });
+
   it('sends the same wrong tag once per tap, and the key keeps it one row', () => {
     const { tagged } = withTags();
 
