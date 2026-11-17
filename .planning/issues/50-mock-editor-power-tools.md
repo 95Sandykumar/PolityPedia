@@ -1,13 +1,14 @@
 ---
 id: 50-mock-editor-power-tools
-status: todo
+status: split
 type: afk
 depends_on: [49-subjects-and-topics]
 ---
+> Split for run size (60 turns, 200k context): 50a-mock-editor-reorder, 50b-mock-editor-duplicate-and-move, 50c-bulk-question-parser, 50d-bulk-paste-ui, 50e-publish-checklist-and-preview, 50f-autosave-and-live-set-edits. Do not build this file; the slices carry the work.
 # Mock editor: reorder, duplicate, move, bulk paste, preview as student, publish checklist
 
 ## Context
-PolityPedia is a Next.js web app in `web/`. Conventions: `web/CLAUDE.md`, `web/AGENTS.md`, `web/DESIGN.md`. Design: `.planning/intake/2026-11-06-teacher-v1.1/design.md` sections 5 and 6. DB tests use PGlite. No migration in this ticket unless a function is strictly needed; if so, use **0057** and say why in the header.
+PolityPedia is a Next.js web app in `web/`. Conventions: `web/CLAUDE.md`, `web/AGENTS.md`, `web/DESIGN.md`. Design: `.planning/intake/2026-11-06-teacher-v1.1/design.md` sections 5 and 6. DB tests use PGlite. No migration in this ticket unless a function is strictly needed; if so, use the migration number given in the slices and say why in the header.
 
 Today: `/teacher/mocks/[setId]`, APIs under `/api/teacher/mock-sets/...` and `/api/teacher/questions`. `publish_mock_set()` refuses unchecked questions. Unique `(test_id, number)` index on questions. Answer-key changes after publish go through the key lock (`0030_exam_key_lock.sql`); keep that path.
 
@@ -33,17 +34,3 @@ Parser: 12+ cases incl. Hindi, broken option count, missing answer, 201 rows. PG
 
 ## Scope guard
 No .docx import, no question bank, no AI writer (Upcoming). Do not edit package.json.
-
-<!-- ralph 2026-11-09T18:51:51.044Z: upstream 56-result-page blocked -->
-
-<!-- ralph 2026-11-09T21:25:09.192Z: upstream 56-result-page blocked -->
-
-<!-- ralph 2026-11-10T00:05:26.329Z: upstream 54-visible-read-errors blocked -->
-
-<!-- ralph 2026-11-10T02:33:51.599Z: upstream 54c-read-errors-saved-practice-media blocked -->
-
-<!-- ralph 2026-11-10T15:59:02.614Z: upstream 59-start-screen-and-submit-confirm blocked -->
-
-<!-- ralph 2026-11-14T19:22:46.955Z: upstream 55-schema-guard-and-read-alerts blocked -->
-
-<!-- ralph 2026-11-17T09:46:14.106Z: upstream 49-subjects-and-topics blocked -->

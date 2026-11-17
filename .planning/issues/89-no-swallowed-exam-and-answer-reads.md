@@ -1,9 +1,10 @@
 ---
 id: 89-no-swallowed-exam-and-answer-reads
-status: todo
+status: split
 type: afk
 depends_on: [86-rest-readers-throw-on-http-error]
 ---
+> Split for run size (60 turns, 200k context): 89a-exam-and-attempts-route-reads, 89b-attempts-and-practice-page-reads. Do not build this file; the slices carry the work.
 # A failed exam or answers read shows Retry, never an empty paper (from the 86 review)
 
 ## Context

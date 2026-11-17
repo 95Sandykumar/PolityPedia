@@ -2,12 +2,12 @@
 id: 77-weak-topic-chips
 status: todo
 type: afk
-depends_on: [70-progress-and-streak, 76-topic-filter]
+depends_on: [70b-progress-in-me, 76b-topic-filter-ui-and-start]
 ---
 # Weak-topic chips in progress
 
 ## Context
-PolityPedia is a Next.js web app in `web/`. Conventions: `web/CLAUDE.md`, `web/AGENTS.md`, look and feel `web/DESIGN.md`. Evidence: walk persona-2 opportunity 7. DB tests use PGlite. Do not apply migrations to the live database; extend the 0051 progress view only through a NEW migration if the view must change (use 0051 only if it is not yet applied anywhere; otherwise reuse the existing view and compute in the service). Strings in EN and HI.
+PolityPedia is a Next.js web app in `web/`. Conventions: `web/CLAUDE.md`, `web/AGENTS.md`, look and feel `web/DESIGN.md`. Evidence: walk persona-2 opportunity 7. DB tests use PGlite. Do not apply migrations to the live database; reuse the progress view from ticket 70 (70a) and the topic reader from ticket 76 and compute weak topics in the service; only if that is impossible, add a NEW migration at the next free number after 0069 at build time (check web/supabase/migrations), and never edit an existing migration. Strings in EN and HI.
 
 ## Definition of done
 Me progress shows up to 3 weak topics: the lowest accuracy topics with at least 5 answered questions. Each chip reads like "Federalism 40%" and starts a 10 question topic practice. Fewer than 5 answered in every topic: the section is hidden.
@@ -24,17 +24,3 @@ B8: one query. Read only until the student taps a chip.
 
 ## Notes / scope guard
 No teacher-side topic reports (teacher ticket 53 owns those).
-
-<!-- ralph 2026-11-09T18:51:51.029Z: upstream 56-result-page blocked -->
-
-<!-- ralph 2026-11-09T21:25:09.173Z: upstream 56-result-page blocked -->
-
-<!-- ralph 2026-11-09T23:38:30.978Z: upstream 67-teachers-filter-and-free-badge blocked -->
-
-<!-- ralph 2026-11-10T02:33:51.592Z: upstream 54c-read-errors-saved-practice-media blocked -->
-
-<!-- ralph 2026-11-10T15:59:02.601Z: upstream 59-start-screen-and-submit-confirm blocked -->
-
-<!-- ralph 2026-11-14T19:22:46.948Z: upstream 55-schema-guard-and-read-alerts blocked -->
-
-<!-- ralph 2026-11-17T09:46:14.105Z: upstream 49-subjects-and-topics blocked -->

@@ -1,9 +1,10 @@
 ---
 id: 88-test-marks-override-on-screen
-status: todo
+status: split
 type: afk
 depends_on: [49-subjects-and-topics]
 ---
+> Split for run size (60 turns, 200k context): 88a-test-marking-function-and-pages, 88b-test-marking-on-screens. Do not build this file; the slices carry the work.
 # Show and use the per-test marks override on screen (from the 1117 review M3)
 
 ## Context

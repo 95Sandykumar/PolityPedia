@@ -24,17 +24,3 @@ Read only until Start. A page view must not write.
 
 ## Notes / scope guard
 No daily goal setting, no streak flame (progress lives in Me, ticket 70).
-
-<!-- ralph 2026-11-09T18:51:51.025Z: upstream 56-result-page blocked -->
-
-<!-- ralph 2026-11-09T21:25:09.164Z: upstream 56-result-page blocked -->
-
-<!-- ralph 2026-11-09T23:38:30.981Z: upstream 67-teachers-filter-and-free-badge blocked -->
-
-<!-- ralph 2026-11-10T02:33:51.595Z: upstream 54c-read-errors-saved-practice-media blocked -->
-
-<!-- ralph 2026-11-10T16:14:47.507Z: upstream 60-after-pay-screen blocked -->
-
-<!-- ralph 2026-11-14T19:44:55.352Z: upstream 62-prepay-card-and-my-purchases blocked -->
-
-<!-- ralph 2026-11-17T09:58:31.069Z: upstream 68-free-test-card-and-mock-list-cleanup blocked -->

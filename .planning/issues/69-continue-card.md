@@ -27,17 +27,3 @@ Read only, own token, RLS decides rows. B3 prefetch wrapper.
 
 ## Notes / scope guard
 No streak or progress here (ticket 70).
-
-<!-- ralph 2026-11-09T18:51:51.018Z: upstream 56-result-page blocked -->
-
-<!-- ralph 2026-11-09T21:25:09.157Z: upstream 56-result-page blocked -->
-
-<!-- ralph 2026-11-09T23:38:30.979Z: upstream 67-teachers-filter-and-free-badge blocked -->
-
-<!-- ralph 2026-11-10T02:33:51.593Z: upstream 54c-read-errors-saved-practice-media blocked -->
-
-<!-- ralph 2026-11-10T16:14:47.504Z: upstream 60-after-pay-screen blocked -->
-
-<!-- ralph 2026-11-14T19:44:55.350Z: upstream 62-prepay-card-and-my-purchases blocked -->
-
-<!-- ralph 2026-11-17T09:58:31.068Z: upstream 68-free-test-card-and-mock-list-cleanup blocked -->
