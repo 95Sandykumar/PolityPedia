@@ -41,7 +41,7 @@ const CUET = 'a4000001-0000-4000-8000-000000000002';
 
 const OPTIONS = JSON.stringify(['Lok Sabha', 'Rajya Sabha', 'Both', 'Neither']);
 
-/** Two made-up topic ids. v1 has no topic catalogue yet (design.md). */
+/** Two fixed topic ids, seeded as real platform topics in beforeAll. */
 const TOPIC_A = 'c0000001-0000-4000-8000-00000000000a';
 const TOPIC_B = 'c0000001-0000-4000-8000-00000000000b';
 
@@ -199,6 +199,14 @@ beforeAll(async () => {
     `insert into public.teachers (user_id, identity_mode, alias, status)
      values ($1, 'alias', 'Polity Guru', 'approved')`,
     [teacher],
+  );
+
+  // questions.topic_id is a foreign key since 0068: the two ids need real rows.
+  await db.admin.query(
+    `insert into public.topics (id, subject_id, name_en)
+     select v.id::uuid, (select id from public.subjects order by position, id limit 1), v.name
+     from (values ($1, 'Topic A'), ($2, 'Topic B')) as v(id, name)`,
+    [TOPIC_A, TOPIC_B],
   );
 });
 
