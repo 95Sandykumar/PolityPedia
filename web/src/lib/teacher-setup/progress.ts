@@ -5,7 +5,13 @@
  * can never disagree with the screens it links to (no second copy of "done").
  * Skipping a step is just leaving it: it stays undone and counts as 0 for it.
  */
-export const SETUP_STEP_IDS = ['photo', 'about', 'exams', 'channels', 'batch'] as const;
+/**
+ * Set by the setup page when it opens. Its presence is "this teacher was
+ * already sent here once", so the first-sign-in redirect fires one time.
+ */
+export const SETUP_SEEN_COOKIE = 'pp_setup_seen';
+
+export const SETUP_STEP_IDS =['photo', 'about', 'exams', 'channels', 'batch'] as const;
 export type SetupStepId = (typeof SETUP_STEP_IDS)[number];
 
 export interface SetupFacts {

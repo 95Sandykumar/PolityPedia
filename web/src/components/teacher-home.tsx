@@ -28,6 +28,7 @@ import Link from 'next/link';
 import { Lines, StatusChip, CARD } from '@/components/teacher-ui';
 import { DEFAULT_MODE, labels, plain, type LangMode, type MessageKey } from '@/lib/i18n';
 import type { TeacherHomeSummary } from '@/lib/teacher-home/summary';
+import type { SetupProgress } from '@/lib/teacher-setup/progress';
 import { cn } from '@/lib/utils';
 
 interface Stat {
@@ -59,9 +60,12 @@ const TILE =
 
 export function TeacherHome({
   summary,
+  setup = null,
   mode = DEFAULT_MODE,
 }: {
   summary: TeacherHomeSummary;
+  /** Setup checklist progress (issue 46). Null = unreadable, show no card. */
+  setup?: SetupProgress | null;
   mode?: LangMode;
 }) {
   const liveDraft = (live: number, draft: number) =>
@@ -124,6 +128,31 @@ export function TeacherHome({
           ) : null}
         </div>
       </header>
+
+      {/* 1b. Finish setup (issue 46). Only while the checklist is open. */}
+      {setup?.showCard ? (
+        <section aria-labelledby="setup-card-title" className={cn(CARD, 'flex flex-col gap-3 p-4')}>
+          <div className="flex flex-col gap-1">
+            <h2 id="setup-card-title" className="text-lg leading-6 font-bold">
+              {plain('setup.home.title', mode)}
+            </h2>
+            <p className="text-sm leading-5 text-muted-foreground">{plain('setup.home.body', mode)}</p>
+            <p className="text-sm leading-5 font-medium tabular-nums">
+              {plain('setup.progress', mode)
+                .replace('{done}', String(setup.doneCount))
+                .replace('{total}', String(setup.total))}
+            </p>
+          </div>
+          <Link
+            href="/teacher/setup"
+            prefetch={false}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-primary px-4 text-base font-medium text-primary-foreground transition-transform duration-150 hover:scale-[1.02] sm:w-auto"
+          >
+            {plain('setup.home.cta', mode)}
+            <ChevronRight size={18} aria-hidden="true" />
+          </Link>
+        </section>
+      ) : null}
 
       {/* 2. At a glance. */}
       <section aria-labelledby="home-glance" className="flex flex-col gap-3">
