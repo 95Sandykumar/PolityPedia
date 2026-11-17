@@ -32,6 +32,7 @@ import type { AuthSession } from '@/lib/auth/types';
 import {
   readSetDraft,
   readTestDraft,
+  readTestTags,
   type MockSet,
   type MockSetsClient,
   type MockTest,
@@ -152,6 +153,46 @@ export async function handleSaveMockTest({
     // `mock_tests_set_position_idx`: that position is already in the set.
     if ((cause as Error)?.name === 'MockTestConflict') {
       return { status: 409, body: { error: 'duplicate position' } };
+    }
+    return { status: 502, body: { error: 'save failed' } };
+  }
+}
+
+export interface SaveMockTestTagsInput {
+  testId: string;
+  body: unknown;
+  session: AuthSession | null;
+  client: MockSetsClient;
+}
+
+/**
+ * Set the kind, subject or topic and marking override of one test (issue 49).
+ * Validation mirrors the 0068 CHECKs; the trigger and RLS are the real gate
+ * (another teacher's private topic, a test that is not the caller's).
+ */
+export async function handleSaveMockTestTags({
+  testId,
+  body,
+  session,
+  client,
+}: SaveMockTestTagsInput): Promise<SaveMockTestReply> {
+  const refused = refuseCaller(session, client);
+  if (refused) return refused;
+
+  if (typeof testId !== 'string' || !UUID_RE.test(testId)) {
+    return { status: 400, body: { error: 'bad request' } };
+  }
+  const tags = readTestTags(body);
+  if (!tags) return { status: 400, body: { error: 'bad request' } };
+  if (!client.saveTestTags) return { status: 502, body: { error: 'save failed' } };
+
+  try {
+    const test = await client.saveTestTags(testId, tags);
+    return { status: 200, body: { ok: true, test } };
+  } catch (cause) {
+    // A topic the caller may not use: the same word as any other refusal.
+    if ((cause as Error)?.name === 'MockTestTagRefused') {
+      return { status: 400, body: { error: 'bad request' } };
     }
     return { status: 502, body: { error: 'save failed' } };
   }

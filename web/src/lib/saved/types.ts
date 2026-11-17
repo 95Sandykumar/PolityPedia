@@ -2,8 +2,9 @@
  * The Saved list contract (issue 14-saved-list).
  *
  * PRD F-E8: ONE saved list with TWO tags, Wrong and Marked. So a saved thing
- * is a `(questionId, tag)` pair and nothing else: no interval, no review
- * counter, no spaced repetition (the issue scope guard).
+ * is a `(questionId, tag)` pair. Issue 74 later gave a Wrong row a review
+ * schedule (`dueAt`, `intervalDays`, `repetitions`); the rule for it lives in
+ * `schedule.ts` and nowhere else.
  *
  * Supabase sits behind the interfaces at the bottom, so tests fake them: no
  * real network call and no real key anywhere in the suite (web/CLAUDE.md).
@@ -60,6 +61,14 @@ export interface SavedItem {
   testId: string | null;
   number: number;
   stem: string;
+  /**
+   * The review schedule (issue 74, 0069). Optional so a row built without one
+   * is simply "not scheduled": only Wrong rows carry a due date.
+   * `dueAt` is the India midnight that starts the due day.
+   */
+  dueAt?: string | null;
+  intervalDays?: number | null;
+  repetitions?: number;
   /**
    * The four options as written. A readable column: 0030 took the privilege
    * on `correct_idx` away, never on `options`, so the card can lay the
@@ -197,6 +206,38 @@ export interface SavedClient {
   save(questionId: string, tag: SavedTag): Promise<void>;
   /** Drop one tag of one question. The other tag is left alone. */
   remove(questionId: string, tag: SavedTag): Promise<void>;
+  /**
+   * Move the review schedule of one SAVED WRONG question after an answer
+   * (issue 74). A question that is not in Saved is left alone. `correct` is
+   * what the player says, the same claim it already writes to
+   * `attempt_answers.is_correct`: the server works out no verdict here, so
+   * this cannot reveal an answer key (0066).
+   */
+  review(questionId: string, correct: boolean): Promise<void>;
+}
+
+/** Our own route the saved practise sitting reports a right answer to. */
+export const REVIEW_PATH = '/api/saved/review';
+
+/** One answer to a saved question, on its way from the browser to the server. */
+export interface ReviewWrite {
+  questionId: string;
+  correct: boolean;
+}
+
+/** Validate anything into a `ReviewWrite`, or null. Only these two fields are kept. */
+export function readReviewWrite(body: unknown): ReviewWrite | null {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+  const raw = body as Record<string, unknown>;
+  if (typeof raw.questionId !== 'string' || !UUID_RE.test(raw.questionId)) return null;
+  // A real boolean: the string "true" must not read as a yes.
+  if (typeof raw.correct !== 'boolean') return null;
+  return { questionId: raw.questionId, correct: raw.correct };
+}
+
+/** Browser side of the review: the saved practise player. Calls our own route. */
+export interface BrowserReviewClient {
+  recordAnswer(questionId: string, correct: boolean): Promise<void>;
 }
 
 /** Browser side: the player and the Saved tab. Calls our own route. */

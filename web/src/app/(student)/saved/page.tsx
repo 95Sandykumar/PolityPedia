@@ -47,7 +47,14 @@ export default async function SavedPage() {
       {/* No keys, or nobody signed in: say so rather than draw an empty list
           that looks like "you have saved nothing". */}
       {configured ? (
-        <SavedList items={items} answers={answers} failed={!read.ok} mode={mode} />
+        <SavedList
+          items={items}
+          answers={answers}
+          failed={!read.ok}
+          mode={mode}
+          // The server clock, so "due" reads the same on both renders (issue 74).
+          nowIso={new Date().toISOString()}
+        />
       ) : (
         <p role="status" className="text-muted-foreground">
           {plain('saved.notConfigured', mode)}

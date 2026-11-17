@@ -105,3 +105,52 @@ create policy "audio_overwrite_claimant"
         and e.audio_claimed_by = auth.uid()
     )
   );
+
+-- ---------------------------------------------------------------------------
+-- avatars   (object path: <teacher uuid>/avatar.webp)   Issue 46-teacher-setup-checklist
+--
+-- The ONE public bucket. A teacher photo is meant to be seen, and the app only
+-- stores a path in teachers.photo_path, which teachers_public hands to a student
+-- only for an approved teacher who chose identity_mode = public. Anyone with the
+-- URL can read the file, so the file is a 256x256 webp and nothing else.
+-- 2 MB cap and an image-only allow-list are enforced by Storage itself.
+-- Write = owner only: the first folder of the path must be the callers uid.
+-- NOT applied to any database by the ticket that added it.
+-- ---------------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'avatars', 'avatars', true, 2097152,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update
+  set public = true,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "avatars_insert_own_folder" on storage.objects;
+create policy "avatars_insert_own_folder"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "avatars_update_own_folder" on storage.objects;
+create policy "avatars_update_own_folder"
+  on storage.objects for update to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  )
+  with check (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "avatars_delete_own_folder" on storage.objects;
+create policy "avatars_delete_own_folder"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );

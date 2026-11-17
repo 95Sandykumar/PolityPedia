@@ -95,6 +95,7 @@ export function QuestionPlayer({
   startedAnswers,
   onFinish,
   onTag,
+  onRight,
   readResult,
   nextHref = null,
   reviewHref = null,
@@ -131,6 +132,13 @@ export function QuestionPlayer({
    * `(user_id, question_id, tag)`, so the same tag sent twice is one row.
    */
   onTag?: (questionId: string, tag: SavedTag, saved: boolean) => void;
+  /**
+   * Called with the question id after a RIGHT answer (issue 74). The saved
+   * practise sitting uses it to move the question up the review ladder. Never
+   * awaited. A wrong answer needs no twin of it: `onTag` already saves it,
+   * and saving resets its schedule.
+   */
+  onRight?: (questionId: string) => void;
   /**
    * The RESULT PAGE's read (ticket 56b, the same prop exam mode has had since
    * 56). Asked once, after Finish, and its answer replaces the one-line score
@@ -294,6 +302,7 @@ export function QuestionPlayer({
     // saves nothing, and it does NOT take an earlier Wrong row away: the
     // student decides that with Remove in the Saved tab.
     if (!right) onTag?.(question.id, 'wrong', true);
+    else onRight?.(question.id);
     setRevisionAsked(false);
   }
 

@@ -9,8 +9,12 @@
  * Rs 399' button for the whole set. Above the list: Topic dropdown (Full paper
  * by default) and a 2-way switch Practice | Exam."
  *
- * A client component, because the topic, the mode and the checkout state are
- * all state. The rows themselves arrive already built by `buildMockRows()` on
+ * Issue 68-free-test-card-and-mock-list-cleanup: the Topic dropdown is GONE
+ * (it had one option; topics return in ticket 76), one line now says what
+ * Practice and Exam mean, and the coupon box opens on "Have a coupon?".
+ *
+ * A client component, because the mode, the coupon toggle and the checkout
+ * state are all state. The rows themselves arrive already built by `buildMockRows()` on
  * the server, so no key and no access rule ships to the browser.
  *
  * WHAT THIS COMPONENT IS NOT. It is not the gate. `open` on a row only decides
@@ -74,17 +78,20 @@ import {
 import { createBrowserSetAccessReader } from '@/lib/set-access/browser-access-reader';
 import {
   MOCK_TOPIC_ALL,
+  filterMockTests,
+  type MockKindFilter,
   isTaken,
   mockPlayerPath,
   mockReviewPath,
   priceLabels,
   unlockLabels,
   type MockSetRow,
-  type MockTopic,
   type SetAccessReader,
 } from '@/lib/set-access/types';
 import { DEFAULT_MODE, plain, type LangMode, type MessageKey } from '@/lib/i18n';
 import type { SetFacts } from '@/lib/set-facts/types';
+import { nameOf, type Subject } from '@/lib/taxonomy/types';
+import { cn } from '@/lib/utils';
 
 /** 48 px tall, the touch-target floor (DESIGN.md section 5). */
 const ACTION =
@@ -206,7 +213,7 @@ const CHECK_PLAN: Record<
 export function MockList({
   sets,
   teacherId,
-  topics = [],
+  subjects = [],
   mode = DEFAULT_MODE,
   failed = false,
   checkout,
@@ -227,12 +234,11 @@ export function MockList({
   /** Whose portfolio this is, so the player link knows where it came from. */
   teacherId: string;
   /**
-   * The topic dropdown's options. EMPTY in v1: there is no topic catalogue
-   * yet, so the dropdown offers Full paper on its own (design.md: "`topics`:
-   * reuse v0 `taxonomy`"). The choice still travels into the player link, so
-   * issue 17-practice-mode only has to read it.
+   * The exam subjects for the subject dropdown (issue 49). EMPTY = no kind
+   * chips and no subject dropdown, so an older caller sees the list as before.
+   * (Issue 68 removed the old one-option topic dropdown and its `topics` prop.)
    */
-  topics?: readonly MockTopic[];
+  subjects?: readonly Subject[];
   mode?: LangMode;
   /** Injected in tests, so no request to our route is ever real. */
   checkout?: BrowserCheckoutClient;
@@ -254,10 +260,18 @@ export function MockList({
   /** True when that read FAILED, so the card says so instead of staying quiet. */
   factsFailed?: boolean;
 }) {
-  const [topicId, setTopicId] = useState<string>(MOCK_TOPIC_ALL);
+  /** The kind chip and the subject dropdown (issue 49). */
+  const [kindFilter, setKindFilter] = useState<MockKindFilter>('all');
+  const [subjectFilter, setSubjectFilter] = useState<string>(MOCK_TOPIC_ALL);
   const [attemptMode, setAttemptMode] = useState<AttemptMode>('practice');
   /** The coupon box per set. Empty is the normal case, not a mistake. */
   const [coupons, setCoupons] = useState<Record<string, string>>({});
+  /**
+   * The sets whose coupon box is open (issue 68). Most students hold no code,
+   * so the box sits behind a "Have a coupon?" tap. Closing it keeps the typed
+   * code in `coupons`, and the code is still sent when Unlock is tapped.
+   */
+  const [couponOpen, setCouponOpen] = useState<Record<string, boolean>>({});
   /** The set whose Unlock button was tapped, so the message sits next to it. */
   const [unlocking, setUnlocking] = useState<UnlockState | null>(null);
   /**
@@ -381,28 +395,67 @@ export function MockList({
     );
   }
 
+  // The kind chip and the subject dropdown narrow the TESTS inside each set; a
+  // set with no match left is hidden (issue 49). No subjects = no filters.
+  const filtering = kindFilter !== 'all' || subjectFilter !== MOCK_TOPIC_ALL;
+  const shownSets = filtering
+    ? sets
+        .map((one) => ({ ...one, tests: filterMockTests(one.tests, kindFilter, subjectFilter) }))
+        .filter((one) => one.tests.length > 0)
+    : sets;
+
   return (
     <div className="flex flex-col gap-4">
-      {/* Above the list, in DESIGN.md's order: topic, then mode. */}
-      <div className={`${CARD} flex flex-col gap-3 p-4`}>
-        <label htmlFor="mock-topic" className="text-sm leading-5 font-medium">
-          <Lines keyName="mockList.topic" mode={mode} />
-        </label>
-        <select
-          id="mock-topic"
-          name="topic"
-          value={topicId}
-          onChange={(event) => setTopicId(event.target.value)}
-          className={FIELD}
-        >
-          <option value={MOCK_TOPIC_ALL}>{plain('mockList.topicAll', mode)}</option>
-          {topics.map((topic) => (
-            <option key={topic.id} value={topic.id}>
-              {topic.name}
-            </option>
-          ))}
-        </select>
+      {subjects.length > 0 ? (
+        <div className={`${CARD} flex flex-col gap-3 p-4`}>
+          <div role="group" aria-label={plain('tag.kind', mode)} className="flex flex-wrap gap-2">
+            {(['all', 'full', 'subject', 'topic'] as const).map((one) => (
+              <button
+                key={one}
+                type="button"
+                aria-pressed={kindFilter === one}
+                onClick={() => setKindFilter(one)}
+                className={cn(
+                  kindFilter === one ? SWITCH_ON : SWITCH_OFF,
+                  'min-w-20 flex-none border border-border',
+                )}
+              >
+                {plain(
+                  one === 'all'
+                    ? 'tag.filterAll'
+                    : one === 'full'
+                      ? 'tag.kindFull'
+                      : one === 'subject'
+                        ? 'tag.kindSubject'
+                        : 'tag.kindTopic',
+                  mode,
+                )}
+              </button>
+            ))}
+          </div>
+          <select
+            id="mock-subject"
+            name="subject"
+            value={subjectFilter}
+            aria-label={plain('tag.subject', mode)}
+            onChange={(event) => setSubjectFilter(event.target.value)}
+            className={FIELD}
+          >
+            <option value={MOCK_TOPIC_ALL}>{plain('tag.allSubjects', mode)}</option>
+            {subjects.map((one) => (
+              <option key={one.id} value={one.id}>
+                {nameOf(one, mode)}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
 
+      {/* Above the list: the kind chips and subject dropdown (issue 49), then
+          the mode with one line on what each mode means. The old topic
+          dropdown is gone (issue 68): it had one option. Topics return in
+          ticket 76. */}
+      <div className={`${CARD} flex flex-col gap-3 p-4`}>
         <fieldset className="flex flex-col gap-2">
           <legend className="pb-2 text-sm leading-5 font-medium">{plain('mockList.mode', mode)}</legend>
           {/* A 2-way segmented switch: one track, two 48 px halves. */}
@@ -426,11 +479,21 @@ export function MockList({
               </button>
             ))}
           </div>
+          {/* One line, so a student knows what the switch changes (persona-1 gap 9). */}
+          <p className="text-sm leading-5 text-muted-foreground">
+            {plain('mockList.modeHint', mode)}
+          </p>
         </fieldset>
       </div>
 
-      {sets.map((set) => {
-        const taken = set.tests.filter((test) => isTaken(test)).length;
+      {filtering && shownSets.length === 0 ? (
+        <p role="status" className="text-muted-foreground">
+          {plain('tag.noMatch', mode)}
+        </p>
+      ) : null}
+
+      {shownSets.map((set) => {
+        const taken =set.tests.filter((test) => isTaken(test)).length;
         const total = set.tests.length;
         /**
          * The set the SERVER sent, plus anything a server read has told us
@@ -545,8 +608,8 @@ export function MockList({
                           the set has ONE Unlock button, under the list.
 
                           THE TWO BUTTONS GO TO DIFFERENT ROUTES (ticket 57c).
-                          Attempt opens `play`, the start route, in the mode and
-                          the topic chosen above. Review opens `review`, which
+                          Attempt opens `play`, the start route, in the mode
+                          chosen above. Review opens `review`, which
                           writes nothing: persona-1 gap 5 was that Review went to
                           `play` too, so looking at a finished test opened a blank
                           new sitting. Retake on the review page is now the only
@@ -556,10 +619,7 @@ export function MockList({
                           href={
                             isTaken(test)
                               ? mockReviewPath(teacherId, test.id)
-                              : mockPlayerPath(teacherId, test.id, {
-                                  mode: attemptMode,
-                                  topicId,
-                                })
+                              : mockPlayerPath(teacherId, test.id, { mode: attemptMode })
                           }
                           prefetch={false}
                           aria-label={`${test.title}: ${plain(
@@ -598,23 +658,39 @@ export function MockList({
                     mode={mode}
                   />
                 ) : null}
-                <label htmlFor={`coupon-${set.id}`} className="text-sm leading-5 font-medium">
-                  <Lines keyName="checkout.coupon" mode={mode} />
-                </label>
-                <input
-                  id={`coupon-${set.id}`}
-                  name="coupon"
-                  type="text"
-                  autoComplete="off"
-                  spellCheck={false}
-                  maxLength={MAX_COUPON_LENGTH}
-                  value={coupons[set.id] ?? ''}
-                  onChange={(event) =>
-                    setCoupons((was) => ({ ...was, [set.id]: event.target.value }))
-                  }
-                  aria-label={plain('checkout.coupon', mode)}
-                  className={`${FIELD} uppercase`}
-                />
+                {/* The coupon box is for the few who hold a code: behind a
+                    tap (issue 68). Only the box is hidden. The price and the
+                    coupon logic are unchanged: the server still quotes. */}
+                <button
+                  type="button"
+                  onClick={() => setCouponOpen((was) => ({ ...was, [set.id]: !was[set.id] }))}
+                  aria-expanded={couponOpen[set.id] === true}
+                  aria-controls={`coupon-${set.id}`}
+                  className="min-h-12 self-start text-sm leading-5 font-medium text-primary underline underline-offset-4"
+                >
+                  {plain('mockList.haveCoupon', mode)}
+                </button>
+                {couponOpen[set.id] === true ? (
+                  <>
+                    <label htmlFor={`coupon-${set.id}`} className="text-sm leading-5 font-medium">
+                      <Lines keyName="checkout.coupon" mode={mode} />
+                    </label>
+                    <input
+                      id={`coupon-${set.id}`}
+                      name="coupon"
+                      type="text"
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={MAX_COUPON_LENGTH}
+                      value={coupons[set.id] ?? ''}
+                      onChange={(event) =>
+                        setCoupons((was) => ({ ...was, [set.id]: event.target.value }))
+                      }
+                      aria-label={plain('checkout.coupon', mode)}
+                      className={`${FIELD} uppercase`}
+                    />
+                  </>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => void unlock(set)}

@@ -37,7 +37,7 @@ export const JOB_COLUMNS =
  */
 export const QUESTION_COLUMNS =
   'id,teacher_id,paper_id,test_id,number,stem,options,' +
-  'topic_id,lang,image_path,checked,status';
+  'topic_id,subject_id,lang,image_path,checked,status';
 
 export interface JobRow {
   id?: unknown;
@@ -61,6 +61,7 @@ export interface QuestionRow {
   correct_idx?: unknown;
   teacher_explanation?: unknown;
   topic_id?: unknown;
+  subject_id?: unknown;
   lang?: unknown;
   image_path?: unknown;
   checked?: unknown;
@@ -151,6 +152,7 @@ export function readQuestionRow(raw: QuestionRow | null | undefined): Question |
     correctIdx,
     teacherExplanation: text(raw.teacher_explanation),
     topicId: text(raw.topic_id),
+    ...(raw.subject_id !== undefined ? { subjectId: text(raw.subject_id) } : {}),
     lang,
     imagePath: text(raw.image_path),
     // Fails closed: anything that is not exactly `true` is unchecked.

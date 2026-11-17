@@ -143,6 +143,8 @@ export interface Question {
   correctIdx: number | null;
   teacherExplanation: string | null;
   topicId: string | null;
+  /** The subject tag (0068). Absent on a row read before the column existed. */
+  subjectId?: string | null;
   lang: Lang;
   imagePath: string | null;
   /** The teacher has read it next to its PDF page and is happy with it. */
@@ -164,6 +166,12 @@ export interface Question {
  */
 export interface QuestionEdit {
   id: string | null;
+  /**
+   * The tags (0068). `undefined` = leave as stored, `null` = clear, a uuid =
+   * set. The database trigger refuses another teacher's private topic.
+   */
+  topicId?: string | null;
+  subjectId?: string | null;
   /** Set for a past-paper question, null for a mock-test one. */
   paperId: string | null;
   /** Set for a mock-test question, null for a past-paper one. */
@@ -208,6 +216,13 @@ function readParentId(value: unknown): string | null | 'bad' {
  * EXACTLY ONE of `paperId` and `testId`. Both, or neither, is refused here and
  * would be refused again by `questions_one_parent_check` in Postgres.
  */
+/** A tag id from a body: absent -> undefined, null -> null, uuid -> itself, else 'bad'. */
+function readTag(value: unknown): string | null | undefined | 'bad' {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  return typeof value === 'string' && UUID_RE.test(value) ? value : 'bad';
+}
+
 export function readQuestionEdit(body: unknown): QuestionEdit | null {
   if (typeof body !== 'object' || body === null) return null;
   const raw = body as Record<string, unknown>;
@@ -243,6 +258,10 @@ export function readQuestionEdit(body: unknown): QuestionEdit | null {
   const lang = readLang(raw.lang);
   if (!lang) return null;
 
+  const topicId = readTag(raw.topicId);
+  const subjectId = readTag(raw.subjectId);
+  if (topicId === 'bad' || subjectId === 'bad') return null;
+
   let teacherExplanation: string | null = null;
   if (typeof raw.teacherExplanation === 'string') {
     const trimmed = raw.teacherExplanation.trim();
@@ -266,6 +285,10 @@ export function readQuestionEdit(body: unknown): QuestionEdit | null {
     // Fails CLOSED: anything that is not exactly `true` leaves the question
     // unchecked, so a half-written body can never check a question.
     checked: raw.checked === true,
+    // Only present when the body carried the key, so an old client that never
+    // sends tags leaves the stored tags alone.
+    ...(topicId !== undefined ? { topicId } : {}),
+    ...(subjectId !== undefined ? { subjectId } : {}),
   };
 }
 

@@ -10,9 +10,10 @@
  *  * the set shows ONE "Unlock Rs 399" button, which starts a real checkout
  *    (issue 26-razorpay-order-checkout replaced the "coming soon" line),
  *  * the free sample is open to everybody,
- *  * above the list: Topic (Full paper by default) and Practice | Exam.
+ *  * above the list: Practice | Exam, with one line saying what each means
+ *    (issue 68 dropped the topic dropdown and hid the coupon box behind a tap).
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { MockList } from '../mock-list';
 import { buildMockRows, type MockSetRow } from '@/lib/set-access/types';
@@ -43,7 +44,6 @@ function draw(sets: MockSetRow[]) {
   return render(<MockList sets={sets} teacherId={TEACHER} />);
 }
 
-const topicField = () => screen.getByRole('combobox', { name: 'Topic' });
 const unlockButton = () => screen.getByRole('button', { name: 'Unlock Rs 399' });
 
 describe('a locked set', () => {
@@ -68,9 +68,37 @@ describe('a locked set', () => {
     expect(screen.getAllByRole('button', { name: 'Unlock Rs 399' })).toHaveLength(1);
   });
 
-  it('offers a coupon box with the Unlock button', () => {
+  // Issue 68: the coupon box is for the few students who hold a code, so it is
+  // behind a "Have a coupon?" tap instead of shown to everyone.
+  it('hides the coupon box until the student taps "Have a coupon?"', () => {
     draw(rows());
+    expect(screen.queryByRole('textbox', { name: 'Coupon code (optional)' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Have a coupon?' }));
+
     expect(screen.getByRole('textbox', { name: 'Coupon code (optional)' })).toBeInTheDocument();
+    // The toggle itself is spoken as expanded, and the Unlock button stays.
+    expect(screen.getByRole('button', { name: 'Have a coupon?' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(unlockButton()).toBeInTheDocument();
+  });
+
+  it('hides the coupon box again on a second tap', () => {
+    draw(rows());
+    const toggle = screen.getByRole('button', { name: 'Have a coupon?' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+
+    expect(screen.queryByRole('textbox', { name: 'Coupon code (optional)' })).not.toBeInTheDocument();
+  });
+
+  it('says Have a coupon? in Hindi too', () => {
+    render(<MockList sets={rows()} teacherId={TEACHER} mode="hi" />);
+    expect(screen.getByRole('button', { name: 'कूपन है?' })).toBeInTheDocument();
   });
 });
 
@@ -123,60 +151,57 @@ describe('an unlocked set', () => {
   });
 
   /**
-   * The mode and the topic are a choice about a NEW sitting, so they have no
-   * business on a read-only page: the review route reads the newest submitted
-   * sitting and takes its mode from the row.
+   * The mode is a choice about a NEW sitting, so it has no business on a
+   * read-only page: the review route reads the newest submitted sitting and
+   * takes its mode from the row.
    */
-  it('keeps the mode and the topic out of the review link', () => {
-    render(
-      <MockList
-        sets={rows({ unlocked: true, scores: [{ testId: TEST_1, score: 64 }] })}
-        teacherId={TEACHER}
-        topics={[{ id: 'polity', name: 'Indian Polity' }]}
-      />,
-    );
-    fireEvent.change(topicField(), { target: { value: 'polity' } });
+  it('keeps the mode out of the review link', () => {
+    draw(rows({ unlocked: true, scores: [{ testId: TEST_1, score: 64 }] }));
     fireEvent.click(screen.getByRole('button', { name: 'Exam' }));
 
     expect(screen.getByRole('link', { name: 'Test 1: Review' })).toHaveAttribute(
       'href',
       `/t/${TEACHER}/mocks/${TEST_1}/review`,
     );
-    // The untaken row still carries both, because it starts a sitting.
+    // The untaken row still carries it, because it starts a sitting.
     expect(screen.getByRole('link', { name: 'Test 2: Attempt' })).toHaveAttribute(
       'href',
-      `/t/${TEACHER}/mocks/${TEST_2}/play?mode=exam&topic=polity`,
+      `/t/${TEACHER}/mocks/${TEST_2}/play?mode=exam`,
     );
   });
 });
 
-describe('topic and mode', () => {
-  it('starts on Full paper and leaves it out of the link', () => {
+describe('mode', () => {
+  // Issue 68: the dropdown had one option ("Full paper"), so it was dead
+  // weight. Topics return in ticket 76.
+  it('has no topic dropdown', () => {
     draw(rows());
-    expect(topicField()).toHaveValue('all');
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByText('Topic')).not.toBeInTheDocument();
+  });
+
+  it('leaves the topic out of the link', () => {
+    draw(rows());
     expect(screen.getByRole('link', { name: 'Test 1: Attempt' })).toHaveAttribute(
       'href',
       `/t/${TEACHER}/mocks/${TEST_1}/play?mode=practice`,
     );
   });
 
-  it('carries a chosen topic into the link', () => {
-    // A topic has to BE in the dropdown before it can be picked, so this test
-    // hands the catalogue in. v1 ships with it empty (there is no topics
-    // table yet), and the page then shows Full paper on its own.
-    render(
-      <MockList
-        sets={rows()}
-        teacherId={TEACHER}
-        topics={[{ id: 'polity', name: 'Indian Polity' }]}
-      />,
-    );
-    fireEvent.change(topicField(), { target: { value: 'polity' } });
+  it('explains Practice versus Exam in one line', () => {
+    draw(rows());
+    expect(
+      screen.getByText(
+        'Practice: no timer, answers show as you go. Exam: timed, answers at the end.',
+      ),
+    ).toBeInTheDocument();
+  });
 
-    expect(screen.getByRole('link', { name: 'Test 1: Attempt' })).toHaveAttribute(
-      'href',
-      `/t/${TEACHER}/mocks/${TEST_1}/play?mode=practice&topic=polity`,
-    );
+  it('explains it in Hindi too', () => {
+    render(<MockList sets={rows()} teacherId={TEACHER} mode="hi" />);
+    expect(
+      screen.getByText('अभ्यास: टाइमर नहीं, जवाब साथ-साथ दिखते हैं। परीक्षा: समय तय, जवाब अंत में।'),
+    ).toBeInTheDocument();
   });
 
   it('starts on Practice and switches to Exam', () => {
@@ -193,18 +218,6 @@ describe('topic and mode', () => {
       'href',
       `/t/${TEACHER}/mocks/${TEST_1}/play?mode=exam`,
     );
-  });
-
-  it('offers a topic from the catalogue when there is one', () => {
-    render(
-      <MockList
-        sets={rows()}
-        teacherId={TEACHER}
-        topics={[{ id: 'polity', name: 'Indian Polity' }]}
-      />,
-    );
-    const options = within(topicField()).getAllByRole('option');
-    expect(options.map((one) => one.textContent)).toEqual(['Full paper', 'Indian Polity']);
   });
 });
 

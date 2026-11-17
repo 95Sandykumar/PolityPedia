@@ -20,6 +20,7 @@ import type {
   MockSetEdit,
   MockTest,
   MockTestDraft,
+  MockTestTags,
 } from './types';
 
 export const TEACHER_MOCK_SETS_PATH = '/api/teacher/mock-sets';
@@ -27,6 +28,11 @@ export const TEACHER_MOCK_SETS_PATH = '/api/teacher/mock-sets';
 /** Our own route for the tests inside one set. */
 export function mockSetTestsPath(setId: string): string {
   return `${TEACHER_MOCK_SETS_PATH}/${encodeURIComponent(setId)}/tests`;
+}
+
+/** Our own route for one test (tags, archive). */
+export function mockTestPath(testId: string): string {
+  return `/api/teacher/mock-tests/${encodeURIComponent(testId)}`;
 }
 
 /** Our own publish route for one set. */
@@ -75,6 +81,21 @@ export function createBrowserMocksClient(fetchImpl?: typeof fetch): BrowserMockS
       });
 
       if (res.status === 409) refuse('duplicate-position');
+      if (!res.ok) throw new Error('Request failed with status ' + res.status);
+
+      const body = (await res.json()) as { test?: MockTest };
+      if (!body?.test) throw new Error('Request failed with status ' + res.status);
+      return body.test;
+    },
+
+    async saveTestTags(testId: string, tags: MockTestTags): Promise<MockTest> {
+      const res = await doFetch(mockTestPath(testId), {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(tags),
+      });
+
+      if (res.status === 404) refuse('not-found');
       if (!res.ok) throw new Error('Request failed with status ' + res.status);
 
       const body = (await res.json()) as { test?: MockTest };

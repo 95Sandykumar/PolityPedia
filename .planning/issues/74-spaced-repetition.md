@@ -1,6 +1,6 @@
 ---
 id: 74-spaced-repetition
-status: blocked
+status: done
 type: afk
 depends_on: [73-practise-saved-session]
 ---
@@ -37,5 +37,3 @@ No push, no email. The Home Today card is ticket 75.
 <!-- ralph 2026-11-10T16:25:48.920Z: upstream 72-saved-cards-show-answers blocked -->
 
 <!-- ralph 2026-11-14T19:55:23.792Z: upstream 73-practise-saved-session blocked -->
-
-<!-- ralph 2026-11-17T10:04:17.480Z: no new commit -- slice unfinished -->

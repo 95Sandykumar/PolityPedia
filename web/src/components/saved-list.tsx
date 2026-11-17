@@ -50,6 +50,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_MODE, labels, plain, type LangMode, type MessageKey } from '@/lib/i18n';
 import { createBrowserSavedClient } from '@/lib/saved/browser-saved-client';
+import { countDue, isDue, sortDueFirst } from '@/lib/saved/schedule';
 import { createBrowserSavedSessionClient } from '@/lib/saved-session/browser-session-client';
 import type { BrowserSavedSessionClient } from '@/lib/saved-session/types';
 import {
@@ -180,6 +181,7 @@ export function SavedList({
   answers = EMPTY_SAVED_ANSWERS,
   mode = DEFAULT_MODE,
   failed = false,
+  nowIso,
   sessionClient,
   onStarted = (href: string) => window.location.assign(href),
 }: {
@@ -206,6 +208,12 @@ export function SavedList({
    * question is gone when it is not.
    */
   failed?: boolean;
+  /**
+   * The server's clock as an ISO string (issue 74). "Due" is judged against it,
+   * so the server render and the browser render agree to the second. Left out,
+   * the browser's own clock is used.
+   */
+  nowIso?: string;
 }) {
   const fallback = useMemo(() => createBrowserSavedClient(), []);
   const saved = client ?? fallback;
@@ -246,8 +254,16 @@ export function SavedList({
     return <ReadError mode={mode} />;
   }
 
-  const live = items.filter((one) => !gone.has(keyOf(one)));
+  // Due rows first (issue 74), then the rest in the order they came. The badge
+  // counts the rows on screen, so a removed row takes its number with it, and
+  // it costs no query of its own: the due dates arrived with the list (B8).
+  const now = nowIso ? new Date(nowIso) : new Date();
+  const live = sortDueFirst(
+    items.filter((one) => !gone.has(keyOf(one))),
+    now,
+  );
   const shown = filterSaved(live, picked);
+  const dueCount = countDue(live, now);
 
   /**
    * The Start tap. One sitting per tap: the button is off while the call is in
@@ -354,6 +370,17 @@ export function SavedList({
 
   return (
     <div className="flex flex-col gap-3">
+      {/* "N due" (issue 74): wrong questions whose review day has come. */}
+      {dueCount > 0 ? (
+        <p
+          data-testid="saved-due-badge"
+          role="status"
+          className={`${BADGE} w-fit border-primary bg-primary text-primary-foreground`}
+        >
+          {plain('saved.due', mode).replace('{n}', String(dueCount))}
+        </p>
+      ) : null}
+
       {/* The two chips of F-E8. A group, so a screen reader hears what they do. */}
       <div
         role="group"
@@ -485,6 +512,12 @@ export function SavedList({
                     )}
                     {plain(TAG_LABEL[item.tag], mode)}
                   </span>
+
+                  {item.tag === 'wrong' && isDue(item.dueAt, now) ? (
+                    <span data-testid="saved-due-tag" className={`${BADGE} border-primary text-primary`}>
+                      {plain('saved.dueTag', mode)}
+                    </span>
+                  ) : null}
 
                   <button
                     type="button"

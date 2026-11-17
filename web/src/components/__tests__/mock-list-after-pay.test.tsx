@@ -129,7 +129,13 @@ function draw(h: Harness, mode?: 'en' | 'hi') {
 }
 
 const unlock = (name = 'Unlock Rs 399') => screen.getByRole('button', { name });
-const coupon = () => screen.getByRole('textbox', { name: 'Coupon code (optional)' });
+/** The box is behind a "Have a coupon?" tap (issue 68), so open it first. */
+const coupon = () => {
+  const box = screen.queryByRole('textbox', { name: 'Coupon code (optional)' });
+  if (box) return box;
+  fireEvent.click(screen.getByRole('button', { name: 'Have a coupon?' }));
+  return screen.getByRole('textbox', { name: 'Coupon code (optional)' });
+};
 const banner = () => screen.getByRole('status');
 
 /** Tap Unlock and let the order resolve, so the modal is up. */
@@ -494,8 +500,10 @@ describe('a 100% coupon', () => {
     const h = harness({ free: true, purchaseId: PURCHASE });
     draw(h);
 
+    // Opened BEFORE the act: a state update inside one is not drawn until it ends.
+    const box = coupon();
     await act(async () => {
-      fireEvent.change(coupon(), { target: { value: 'FREE100' } });
+      fireEvent.change(box, { target: { value: 'FREE100' } });
       fireEvent.click(unlock());
     });
 

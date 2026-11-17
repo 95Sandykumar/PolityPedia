@@ -125,11 +125,38 @@ export interface MockTestRow {
    * marking (F-E6), which arrives with issue 17-practice-mode.
    */
   score: number | null;
+  /**
+   * The kind and tags the teacher gave the test (issue 49, 0068). Absent on a
+   * row built before the columns existed, which reads as a full paper.
+   */
+  kind?: 'full' | 'subject' | 'topic';
+  subjectId?: string | null;
+  topicId?: string | null;
+}
+
+/**
+ * The student mock list's two filters (issue 49): a kind chip and a subject.
+ * `all` means no filter on that axis. A test with no kind is a full paper.
+ */
+export type MockKindFilter = 'all' | 'full' | 'subject' | 'topic';
+
+export function filterMockTests(
+  tests: readonly MockTestRow[],
+  kind: MockKindFilter,
+  subjectId: string,
+): MockTestRow[] {
+  return tests.filter(
+    (test) =>
+      (kind === 'all' || (test.kind ?? 'full') === kind) &&
+      (subjectId === MOCK_TOPIC_ALL || test.subjectId === subjectId),
+  );
 }
 
 /** One set as the list draws it: a header plus its tests. */
 export interface MockSetRow {
   id: string;
+  /** The exam the set is for, so the list can read its subjects. Optional for old callers. */
+  examId?: string;
   title: string;
   priceInr: number;
   unlocked: boolean;
@@ -137,13 +164,16 @@ export interface MockSetRow {
 }
 
 export interface BuildMockRowsInput {
-  sets: readonly { id: string; title: string; priceInr: number }[];
+  sets: readonly { id: string; title: string; priceInr: number; examId?: string }[];
   tests: readonly {
     id: string;
     setId: string;
     title: string;
     position: number;
     isFreeSample: boolean;
+    kind?: 'full' | 'subject' | 'topic';
+    subjectId?: string | null;
+    topicId?: string | null;
   }[];
   /** The signed-in student's own `set_access` rows. */
   access: readonly SetAccess[];
@@ -170,6 +200,7 @@ export function buildMockRows({
   const rows: MockSetRow[] = sets.map((set) => ({
     id: set.id,
     title: set.title,
+    ...(set.examId ? { examId: set.examId } : {}),
     priceInr: set.priceInr,
     unlocked: isSetUnlocked(access, set.id, now),
     tests: [],
@@ -188,6 +219,9 @@ export function buildMockRows({
       // `has` and not `?? null`: a sitting scored 0 is still a sitting, and
       // `0 || null` would quietly turn it into "never taken".
       score: byTest.has(test.id) ? (byTest.get(test.id) ?? null) : null,
+      ...(test.kind
+        ? { kind: test.kind, subjectId: test.subjectId ?? null, topicId: test.topicId ?? null }
+        : {}),
     });
   }
 

@@ -54,6 +54,9 @@ export default async function SavedPractisePage({
           // A saved sitting has no paper or test to review (ticket 57), so the
           // result page draws no review button.
           reviewHref={null}
+          // A right answer here moves the question up the 1, 3, 7 day review
+          // ladder (issue 74). No other sitting does that.
+          scheduleReviews
         />
       ) : page.state === 'failed' ? (
         <ReadError mode={mode} />

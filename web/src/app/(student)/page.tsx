@@ -31,13 +31,19 @@
  * broken read shows the shared error state with Retry instead of the empty
  * state. Home was the worst place for the old behaviour: a student who follows
  * three teachers was told they follow nobody.
+ *
+ * Issue 68-free-test-card-and-mock-list-cleanup: a student who follows nobody
+ * (and whose follows read worked) sees a "Start your free test" card for the
+ * first live free sample of their exam. No sample, or a failed read: no card.
  */
+import { FreeTestCard } from '@/components/free-test-card';
 import { HomeExamCard } from '@/components/home-exam-card';
 import { PostList } from '@/components/post-list';
 import { PublicLanding } from '@/components/public-landing';
 import { PageHeader } from '@/components/student-ui';
 import { TeachersList } from '@/components/teachers-list';
 import { readFollowedTeachersResult, readStudentContext } from '@/lib/follows/student-page';
+import { readFreeSample, type FreeSample } from '@/lib/mocks/free-sample';
 import { readHomePostsResult } from '@/lib/posts/server-posts';
 import type { FeedPost } from '@/lib/posts/types';
 import { readOk, type ReadResult } from '@/lib/read-result';
@@ -45,7 +51,7 @@ import type { PublicTeacher } from '@/lib/teachers/types';
 import { readHomeExam } from './_data/student-ui-data';
 
 export default async function HomePage() {
-  const { session, configured, mode } = await readStudentContext();
+  const { session, configured, mode, examIds } = await readStudentContext();
 
   // Logged out: the landing, and we return BEFORE any read. Nothing a signed-in
   // student owns is fetched, so nothing of theirs can be shown or cached here
@@ -59,13 +65,28 @@ export default async function HomePage() {
     : readOk<PublicTeacher[]>([]);
   const teachers: PublicTeacher[] = teachersRead.ok ? teachersRead.data : [];
 
-  const [postsRead, homeExam]: [
+  // Issue 68: a student who follows NOBODY gets the free sample, the first step.
+  // Only when the follows read WORKED: a failed read does not mean "nobody", and
+  // a card for someone who does follow teachers would be noise. The read runs
+  // alongside the other two (still one round of requests). A failed or empty
+  // sample read draws no card.
+  const wantsFreeSample = configured && teachersRead.ok && teachers.length === 0;
+
+  const [postsRead, homeExam, sampleRead]: [
     ReadResult<FeedPost[]>,
     Awaited<ReturnType<typeof readHomeExam>>,
+    ReadResult<FreeSample | null>,
   ] = configured
-    ? await Promise.all([readHomePostsResult(session, teachers), readHomeExam(session, teachers)])
-    : [readOk<FeedPost[]>([]), null];
+    ? await Promise.all([
+        readHomePostsResult(session, teachers),
+        readHomeExam(session, teachers),
+        wantsFreeSample
+          ? readFreeSample(session, examIds)
+          : Promise.resolve(readOk<FreeSample | null>(null)),
+      ])
+    : [readOk<FeedPost[]>([]), null, readOk<FreeSample | null>(null)];
   const posts: FeedPost[] = postsRead.ok ? postsRead.data : [];
+  const freeSample: FreeSample | null = sampleRead.ok ? sampleRead.data : null;
 
   // The followed list is the notices' FILTER as well as the teacher strip. So
   // if that read broke, the notices are untrustworthy too even when their own
@@ -84,6 +105,8 @@ export default async function HomePage() {
           mode={mode}
         />
       ) : null}
+
+      {freeSample ? <FreeTestCard sample={freeSample} mode={mode} /> : null}
 
       <TeachersList
         teachers={teachers}

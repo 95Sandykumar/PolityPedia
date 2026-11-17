@@ -1,6 +1,6 @@
 ---
 id: 68-free-test-card-and-mock-list-cleanup
-status: blocked
+status: done
 type: afk
 depends_on: [62-prepay-card-and-my-purchases, 63-public-landing, 67-teachers-filter-and-free-badge]
 ---
@@ -42,5 +42,3 @@ No topic filter. No Home Continue card (ticket 69).
 <!-- ralph 2026-11-10T16:14:47.502Z: upstream 60-after-pay-screen blocked -->
 
 <!-- ralph 2026-11-14T19:44:55.349Z: upstream 62-prepay-card-and-my-purchases blocked -->
-
-<!-- ralph 2026-11-17T09:58:31.067Z: hit the 60-turn cap before committing -- slice too big, split it -->

@@ -32,6 +32,7 @@ import { TeacherPortfolio } from '@/components/teacher-portfolio';
 import { readPortfolioResult, readStudentContext } from '@/lib/follows/student-page';
 import { readPublicTeacher } from '@/lib/teachers/public-teacher';
 import { readExamCatalogue } from '@/lib/teacher-exams/teacher-page';
+import { readPublicChannels } from '@/lib/teacher-setup/supabase-setup';
 import { labels } from '@/lib/i18n';
 import {
   readPortfolioCounts,
@@ -90,9 +91,12 @@ export default async function TeacherPortfolioPage({
     );
   }
 
-  const [counts, catalogue] = await Promise.all([
+  // Issue 46: the channel buttons. A separate soft read on purpose, so a
+  // database without migration 0067 shows no buttons instead of a broken page.
+  const [counts, catalogue, channels] = await Promise.all([
     readPortfolioCounts(session, teacher),
     readExamCatalogue(session),
+    readPublicChannels(teacher.userId),
   ]);
   const exams = await readTeacherExamNames(session, teacher.userId, catalogue);
 
@@ -103,6 +107,7 @@ export default async function TeacherPortfolioPage({
       nextExam={nextExam}
       counts={counts}
       exams={exams}
+      channels={channels}
       mode={mode}
       configured={configured}
     />

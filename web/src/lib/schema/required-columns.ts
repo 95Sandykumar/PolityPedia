@@ -27,6 +27,12 @@ export const REQUIRED_COLUMNS = {
     'duration_min',
     'is_free_sample',
     'archived_at',
+    // 0068 (issue 49): the subject/topic tags and the marking override.
+    'kind',
+    'subject_id',
+    'topic_id',
+    'marks_correct',
+    'marks_wrong',
   ],
   papers: [
     'id',
@@ -40,6 +46,18 @@ export const REQUIRED_COLUMNS = {
     'status',
     'archived_at',
   ],
+  // Issue 46 (0067): the setup checklist reads the teacher's own row, and the
+  // student teacher page reads the two channel fields of the public view.
+  teachers: [
+    'user_id',
+    'photo_path',
+    'bio_en',
+    'bio_hi',
+    'youtube_channel_url',
+    'instagram_handle',
+    'setup_done_at',
+  ],
+  teachers_public: ['user_id', 'youtube_channel_url', 'instagram_handle'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type RequiredTable = keyof typeof REQUIRED_COLUMNS;

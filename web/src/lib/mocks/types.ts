@@ -90,6 +90,12 @@ export interface MockTest {
   durationMin: number;
   /** V11: the one free test. Position 1 only. */
   isFreeSample: boolean;
+  /** Subject / topic / marking tags (0068). Absent on a row read before the columns existed. */
+  kind?: MockTestKind;
+  subjectId?: string | null;
+  topicId?: string | null;
+  marksCorrect?: number | null;
+  marksWrong?: number | null;
   /** Set when the test was archived (0041). Absent otherwise. */
   archivedAt?: string | null;
 }
@@ -284,6 +290,66 @@ export function readTestDraft(body: unknown): MockTestDraft | null {
 }
 
 // --------------------------------------------------------------------------
+// Subject, topic and marking tags on one test (issue 49, migration 0068)
+// --------------------------------------------------------------------------
+
+export type MockTestKind = 'full' | 'subject' | 'topic';
+export const MOCK_TEST_KINDS: readonly MockTestKind[] = ['full', 'subject', 'topic'];
+
+export function isMockTestKind(value: unknown): value is MockTestKind {
+  return value === 'full' || value === 'subject' || value === 'topic';
+}
+
+/**
+ * What the teacher sets on a test besides its title: the kind, the subject or
+ * topic, and a marking override. `null` marks = "use the exam default".
+ */
+export interface MockTestTags {
+  kind: MockTestKind;
+  subjectId: string | null;
+  topicId: string | null;
+  marksCorrect: number | null;
+  marksWrong: number | null;
+}
+
+function readTagId(value: unknown): string | null | 'bad' {
+  if (value === null || value === undefined) return null;
+  return typeof value === 'string' && UUID_RE.test(value) ? value : 'bad';
+}
+
+function readMarks(value: unknown): number | null | 'bad' {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 'bad';
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * Validate anything into `MockTestTags`, or null. Mirrors the CHECKs of 0068:
+ * a full test carries no tag, a subject test no topic, marks right above zero
+ * and marks wrong zero or below (a wrong mark above zero is refused, never
+ * paid).
+ */
+export function readTestTags(body: unknown): MockTestTags | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const raw = body as Record<string, unknown>;
+  if (!isMockTestKind(raw.kind)) return null;
+
+  const subjectId = readTagId(raw.subjectId);
+  const topicId = readTagId(raw.topicId);
+  const marksCorrect = readMarks(raw.marksCorrect);
+  const marksWrong = readMarks(raw.marksWrong);
+  if (subjectId === 'bad' || topicId === 'bad') return null;
+  if (marksCorrect === 'bad' || marksWrong === 'bad') return null;
+
+  if (raw.kind === 'full' && (subjectId !== null || topicId !== null)) return null;
+  if (raw.kind === 'subject' && topicId !== null) return null;
+  if (marksCorrect !== null && (marksCorrect <= 0 || marksCorrect > 999)) return null;
+  if (marksWrong !== null && (marksWrong > 0 || marksWrong < -999)) return null;
+
+  return { kind: raw.kind, subjectId, topicId, marksCorrect, marksWrong };
+}
+
+// --------------------------------------------------------------------------
 // The interfaces every outside service hides behind
 // --------------------------------------------------------------------------
 
@@ -321,6 +387,8 @@ export interface MockSetsClient {
    * position is taken.
    */
   saveTest(setId: string, draft: MockTestDraft): Promise<MockTest>;
+  /** Set the kind, subject/topic and marking override of one test (issue 49). */
+  saveTestTags?(testId: string, tags: MockTestTags): Promise<MockTest>;
   /**
    * `publish_mock_set()`. Returns how many questions went live. Throws an
    * error named `PublishEmpty`, `PublishUnchecked` or `PublishForbidden`.
@@ -337,6 +405,8 @@ export interface MockSetsClient {
 export interface BrowserMockSetsClient {
   saveSet(edit: MockSetEdit): Promise<MockSet>;
   saveTest(setId: string, draft: MockTestDraft): Promise<MockTest>;
+  /** Set the kind, subject/topic and marking override of one test (issue 49). */
+  saveTestTags?(testId: string, tags: MockTestTags): Promise<MockTest>;
   /** Returns how many questions went live. */
   publish(setId: string): Promise<number>;
 }
