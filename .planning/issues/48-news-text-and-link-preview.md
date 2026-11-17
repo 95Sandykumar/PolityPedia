@@ -1,6 +1,6 @@
 ---
 id: 48-news-text-and-link-preview
-status: todo
+status: blocked
 type: afk
 depends_on: [H6-teacher-v11-picks, 47-videos-youtube-and-instagram]
 ---
@@ -37,3 +37,5 @@ No audio upload. No rich text editor dependency. Do not edit package.json. Do no
 <!-- ralph 2026-11-10T15:59:02.630Z: upstream 59-start-screen-and-submit-confirm blocked -->
 
 <!-- ralph 2026-11-14T19:22:46.968Z: upstream 55-schema-guard-and-read-alerts blocked -->
+
+<!-- ralph 2026-11-17T09:48:49.591Z: upstream 46-teacher-setup-checklist blocked -->

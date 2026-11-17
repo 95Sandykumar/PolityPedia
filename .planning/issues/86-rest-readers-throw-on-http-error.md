@@ -1,6 +1,6 @@
 ---
 id: 86-rest-readers-throw-on-http-error
-status: todo
+status: done
 type: afk
 depends_on: []
 ---
@@ -24,3 +24,5 @@ A 401 or 5xx on the open-sitting look-up returns null. A student with an open ex
 
 ## Scope guard
 No UI redesign. Do not touch practice_verdict or start race (separate follow-ups).
+
+<!-- ralph 2026-11-17T10:13:09.396Z: committed + tests pass -->

@@ -1,6 +1,6 @@
 ---
 id: 52-batch-announcements
-status: todo
+status: blocked
 type: afk
 depends_on: [51-batch-invite-links]
 ---
@@ -34,3 +34,5 @@ No replies, reactions or student posts. No push notifications. Do not apply the 
 <!-- ralph 2026-11-10T15:59:02.621Z: upstream 59-start-screen-and-submit-confirm blocked -->
 
 <!-- ralph 2026-11-14T19:22:46.960Z: upstream 55-schema-guard-and-read-alerts blocked -->
+
+<!-- ralph 2026-11-17T09:46:14.107Z: upstream 49-subjects-and-topics blocked -->

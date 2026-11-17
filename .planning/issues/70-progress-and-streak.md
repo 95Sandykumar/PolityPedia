@@ -1,6 +1,6 @@
 ---
 id: 70-progress-and-streak
-status: todo
+status: blocked
 type: afk
 depends_on: [69-continue-card]
 ---
@@ -40,3 +40,5 @@ No leaderboard, no goals, no topic split (ticket 77).
 <!-- ralph 2026-11-10T16:14:47.508Z: upstream 60-after-pay-screen blocked -->
 
 <!-- ralph 2026-11-14T19:44:55.353Z: upstream 62-prepay-card-and-my-purchases blocked -->
+
+<!-- ralph 2026-11-17T09:58:31.070Z: upstream 68-free-test-card-and-mock-list-cleanup blocked -->

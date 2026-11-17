@@ -1,6 +1,6 @@
 ---
 id: 71-exam-countdown-own-exam
-status: todo
+status: blocked
 type: afk
 depends_on: [69-continue-card]
 ---
@@ -38,3 +38,5 @@ No daily question target.
 <!-- ralph 2026-11-10T16:14:47.505Z: upstream 60-after-pay-screen blocked -->
 
 <!-- ralph 2026-11-14T19:44:55.351Z: upstream 62-prepay-card-and-my-purchases blocked -->
+
+<!-- ralph 2026-11-17T09:58:31.069Z: upstream 68-free-test-card-and-mock-list-cleanup blocked -->

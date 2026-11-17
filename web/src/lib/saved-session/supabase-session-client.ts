@@ -50,7 +50,17 @@ export function createSupabaseSavedSessionClient(
     };
   }
 
-  /** Any failure is an empty list, never a crash: the page still renders. */
+  /**
+   * A non-ok reply THROWS (ticket 86, from the 1116 review). It used to answer
+   * `[]`, so a 401 or a 500 made `read()` answer null and the practise page
+   * said "not available" (the EMPTY state) to a student whose sitting was
+   * there. PostgREST answers 200 with `[]` when there is genuinely no row, so
+   * an empty list never needs a status to say it. `readSavedSessionPage` turns
+   * the throw into `state: 'failed'`, which is the one with Retry on it.
+   *
+   * NOT configured is still an empty list: that is a build with no environment
+   * variables, which `isConfigured()` reports on its own.
+   */
   async function rows(table: string, query: string): Promise<unknown[]> {
     const found = env();
     if (!found) return [];
@@ -59,7 +69,9 @@ export function createSupabaseSavedSessionClient(
       headers: headers(),
       cache: 'no-store',
     });
-    if (!res.ok) return [];
+    // A fixed message plus the status, never the body: a Postgres message
+    // quotes policy and constraint names.
+    if (!res.ok) throw new Error('Supabase saved session read failed with status ' + res.status);
     const body = (await res.json()) as unknown;
     return Array.isArray(body) ? body : [];
   }
