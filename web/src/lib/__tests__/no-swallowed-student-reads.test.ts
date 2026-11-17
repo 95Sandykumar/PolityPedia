@@ -56,6 +56,15 @@ const FILES = [
   'src/lib/attempts/review.ts',
   'src/app/(student)/t/[teacherId]/mocks/[testId]/review/page.tsx',
   'src/app/(student)/t/[teacherId]/papers/[paperId]/review/page.tsx',
+  // The saved-practise slice, added by ticket 86. Its REST reader answered
+  // `[]` for any non-ok status, so a 401 reached the page as "not available"
+  // instead of `failed` with Retry. All four files now hold NO swallowed read:
+  // the client throws, and the page reader uses `try/catch` to pick a STATE,
+  // which is not the same thing as turning a failure into a value.
+  'src/lib/saved-session/supabase-session-client.ts',
+  'src/lib/saved-session/browser-session-client.ts',
+  'src/lib/saved-session/session-route.ts',
+  'src/lib/saved-session/student-page.ts',
 ] as const;
 
 /**
@@ -140,6 +149,10 @@ const ALLOWED: Record<string, { readonly count: number; readonly why: string }> 
 const NEVER = [
   'src/app/(student)/t/[teacherId]/mocks/[testId]/review/page.tsx',
   'src/app/(student)/t/[teacherId]/papers/[paperId]/review/page.tsx',
+  // Ticket 86. The saved-practise REST reader. `if (!res.ok) return []` is
+  // exactly the line the 1116 review found here, so it is named out loud: a
+  // non-ok status throws, and the page turns that into `failed` with Retry.
+  'src/lib/saved-session/supabase-session-client.ts',
 ] as const;
 
 /**
