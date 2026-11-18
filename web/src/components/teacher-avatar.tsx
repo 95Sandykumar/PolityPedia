@@ -4,7 +4,10 @@
  * PRIVACY: the only inputs are `avatarPath` and `displayName`, both already
  * alias-safe, because they come from the `teachers_public` view. In alias mode
  * the view returns `alias_avatar`, so the real photo is not even fetchable
- * from here.
+ * from here. Issue 87-alias-teacher-photo-privacy made that true of the bucket
+ * as well: an alias teacher cannot upload a photo at all, and a stored object
+ * carries a random name, so no URL can be built from the `user_id` this view
+ * publishes.
  *
  * No photo means a letter tile, not a broken image. The letter comes from the
  * display name, so an alias teacher gets the alias letter.

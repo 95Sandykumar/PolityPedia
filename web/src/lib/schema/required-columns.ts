@@ -50,6 +50,9 @@ export const REQUIRED_COLUMNS = {
   // student teacher page reads the two channel fields of the public view.
   teachers: [
     'user_id',
+    // 87-alias-teacher-photo-privacy: the setup checklist hides the photo step
+    // for an alias teacher, so it must know the mode.
+    'identity_mode',
     'photo_path',
     'bio_en',
     'bio_hi',

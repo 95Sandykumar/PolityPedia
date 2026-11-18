@@ -930,7 +930,7 @@ export const dictionary = {
     'sui.stepOf': 'of',
     // Teacher setup checklist (issue 46-teacher-setup-checklist).
     'setup.title': 'Set up your teacher page',
-    'setup.subtitle': 'Five quick steps. Skip any and come back later.',
+    'setup.subtitle': 'A few quick steps. Skip any and come back later.',
     'setup.progress': '{done} of {total} done',
     'setup.step.photo': 'Photo',
     'setup.step.about': 'About you',
@@ -947,6 +947,9 @@ export const dictionary = {
     'setup.photo.tooBig': 'That photo is over 2 MB. Pick a smaller one.',
     'setup.photo.notImage': 'Pick a JPG, PNG or WebP image.',
     'setup.photo.failed': 'Could not save the photo. Try again.',
+    // 87-alias-teacher-photo-privacy: a photo sits in a public bucket, so only
+    // a real-name page may have one.
+    'setup.photo.aliasOnly': 'Your page shows your alias, so no photo is used. Switch to your real name first.',
     'setup.about.help': 'A few lines students read on your page. English, Hindi or both.',
     'setup.about.bioEn': 'About you (English)',
     'setup.about.bioHi': 'About you (Hindi)',
@@ -1794,7 +1797,7 @@ export const dictionary = {
     'sui.stepOf': 'में से',
     // Teacher setup checklist (issue 46-teacher-setup-checklist).
     'setup.title': 'अपना टीचर पेज सेट करें',
-    'setup.subtitle': 'पाँच छोटे स्टेप। किसी को भी छोड़ें और बाद में लौटें।',
+    'setup.subtitle': 'कुछ छोटे स्टेप। किसी को भी छोड़ें और बाद में लौटें।',
     'setup.progress': '{total} में से {done} पूरे',
     'setup.step.photo': 'फोटो',
     'setup.step.about': 'आपके बारे में',
@@ -1811,6 +1814,7 @@ export const dictionary = {
     'setup.photo.tooBig': 'यह फोटो 2 MB से बड़ी है। छोटी फोटो चुनें।',
     'setup.photo.notImage': 'JPG, PNG या WebP फोटो चुनें।',
     'setup.photo.failed': 'फोटो सेव नहीं हो सकी। फिर कोशिश करें।',
+    'setup.photo.aliasOnly': 'आपका पेज आपका उपनाम दिखाता है, इसलिए फोटो काम नहीं आती। पहले असली नाम पर जाएँ।',
     'setup.about.help': 'कुछ पंक्तियाँ जो छात्र आपके पेज पर पढ़ेंगे। अंग्रेज़ी, हिंदी या दोनों।',
     'setup.about.bioEn': 'आपके बारे में (अंग्रेज़ी)',
     'setup.about.bioHi': 'आपके बारे में (हिंदी)',
