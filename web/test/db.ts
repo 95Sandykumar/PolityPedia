@@ -100,7 +100,26 @@ export interface TestDb {
    * server-only function may not depend on it.
    */
   asService<T>(fn: (sql: PGlite) => Promise<T>): Promise<T>;
+  /**
+   * Apply every migration that comes AFTER `name` and is not applied yet.
+   * Returns the file names it ran, in order.
+   *
+   * Pairs with `stopAfter`: start a database at an older migration, write
+   * rows in the shape of that day, then upgrade. That is the only way to
+   * prove a BACKFILL does what it claims
+   * (`test/videos-multi-platform.test.ts`, issue 47a).
+   */
+  applyMigrationsAfter(name: string): Promise<string[]>;
   close(): Promise<void>;
+}
+
+export interface CreateTestDbOptions {
+  /**
+   * Last migration file to apply, by name (example `0069_saved_due.sql`).
+   * Later files are left out until `applyMigrationsAfter()` runs.
+   * Default: apply every file.
+   */
+  stopAfter?: string;
 }
 
 /** Read `supabase/migrations/*.sql` sorted by file name (so `0002_` runs before `0010_`). */
@@ -113,19 +132,35 @@ export async function readMigrations(): Promise<{ name: string; sql: string }[]>
   );
 }
 
-export async function createTestDb(): Promise<TestDb> {
+export async function createTestDb(options: CreateTestDbOptions = {}): Promise<TestDb> {
   const db = await PGlite.create();
   await db.exec(SUPABASE_STUB);
 
-  const migrations = await readMigrations();
-  for (const { name, sql } of migrations) {
-    try {
-      await db.exec(sql);
-    } catch (cause) {
-      await db.close();
-      throw new Error(`migration ${name} failed: ${(cause as Error).message}`, { cause });
+  const all = await readMigrations();
+  /** Names that really ran, in order. `db.migrations` is this list. */
+  const applied: string[] = [];
+
+  async function apply(files: { name: string; sql: string }[]): Promise<string[]> {
+    for (const { name, sql } of files) {
+      try {
+        await db.exec(sql);
+      } catch (cause) {
+        await db.close();
+        throw new Error(`migration ${name} failed: ${(cause as Error).message}`, { cause });
+      }
+      applied.push(name);
     }
+    return files.map((file) => file.name);
   }
+
+  const stopIndex = options.stopAfter
+    ? all.findIndex((file) => file.name === options.stopAfter)
+    : all.length - 1;
+  if (stopIndex < 0) {
+    await db.close();
+    throw new Error(`no migration named ${options.stopAfter}`);
+  }
+  await apply(all.slice(0, stopIndex + 1));
 
   // PGlite is one connection, so session state (role + claim) is global.
   // Serialise asUser/asAnon blocks so two of them can never overlap.
@@ -148,7 +183,7 @@ export async function createTestDb(): Promise<TestDb> {
 
   return {
     admin: db,
-    migrations: migrations.map((m) => m.name),
+    migrations: applied,
 
     async createUser(id?: string) {
       const userId = id ?? randomUuid();
@@ -168,6 +203,12 @@ export async function createTestDb(): Promise<TestDb> {
 
     asService(fn) {
       return withSession('service_role', null, fn);
+    },
+
+    applyMigrationsAfter(name) {
+      const from = all.findIndex((file) => file.name === name);
+      if (from < 0) return Promise.reject(new Error(`no migration named ${name}`));
+      return apply(all.slice(from + 1).filter((file) => !applied.includes(file.name)));
     },
 
     close() {
