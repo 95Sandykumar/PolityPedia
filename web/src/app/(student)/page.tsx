@@ -35,13 +35,21 @@
  * Issue 68-free-test-card-and-mock-list-cleanup: a student who follows nobody
  * (and whose follows read worked) sees a "Start your free test" card for the
  * first live free sample of their exam. No sample, or a failed read: no card.
+ *
+ * Issue 69-continue-card: an open sitting is now the FIRST card. Home used to
+ * know nothing about one, so a student who stopped half way through a test had
+ * to remember which teacher, which set and which test to tap back into
+ * (persona-2 step 1, gap 6). Finishing beats starting, so this card sits above
+ * the next-exam card. No open sitting, or a failed read: no card.
  */
+import { ContinueCard } from '@/components/continue-card';
 import { FreeTestCard } from '@/components/free-test-card';
 import { HomeExamCard } from '@/components/home-exam-card';
 import { PostList } from '@/components/post-list';
 import { PublicLanding } from '@/components/public-landing';
 import { PageHeader } from '@/components/student-ui';
 import { TeachersList } from '@/components/teachers-list';
+import { readOpenAttempt, type OpenAttempt } from '@/lib/attempts/open-attempt';
 import { readFollowedTeachersResult, readStudentContext } from '@/lib/follows/student-page';
 import { readFreeSample, type FreeSample } from '@/lib/mocks/free-sample';
 import { readHomePostsResult } from '@/lib/posts/server-posts';
@@ -72,10 +80,14 @@ export default async function HomePage() {
   // sample read draws no card.
   const wantsFreeSample = configured && teachersRead.ok && teachers.length === 0;
 
-  const [postsRead, homeExam, sampleRead]: [
+  // Issue 69: the open sitting rides in the SAME round as the notices, so the
+  // first card on Home costs no extra wait. It needs nothing from the teachers
+  // read: `attempts_select_own` (0013) decides the row from the token alone.
+  const [postsRead, homeExam, sampleRead, openRead]: [
     ReadResult<FeedPost[]>,
     Awaited<ReturnType<typeof readHomeExam>>,
     ReadResult<FreeSample | null>,
+    ReadResult<OpenAttempt | null>,
   ] = configured
     ? await Promise.all([
         readHomePostsResult(session, teachers),
@@ -83,10 +95,19 @@ export default async function HomePage() {
         wantsFreeSample
           ? readFreeSample(session, examIds)
           : Promise.resolve(readOk<FreeSample | null>(null)),
+        readOpenAttempt(session),
       ])
-    : [readOk<FeedPost[]>([]), null, readOk<FreeSample | null>(null)];
+    : [
+        readOk<FeedPost[]>([]),
+        null,
+        readOk<FreeSample | null>(null),
+        readOk<OpenAttempt | null>(null),
+      ];
   const posts: FeedPost[] = postsRead.ok ? postsRead.data : [];
   const freeSample: FreeSample | null = sampleRead.ok ? sampleRead.data : null;
+  // A FAILED read is not "nothing open": both hide the card, and the failure is
+  // already filed as an admin alert by the reader (54a).
+  const openAttempt: OpenAttempt | null = openRead.ok ? openRead.data : null;
 
   // The followed list is the notices' FILTER as well as the teacher strip. So
   // if that read broke, the notices are untrustworthy too even when their own
@@ -96,6 +117,8 @@ export default async function HomePage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader titleKey="nav.home" mode={mode} />
+
+      {openAttempt ? <ContinueCard open={openAttempt} mode={mode} /> : null}
 
       {homeExam ? (
         <HomeExamCard

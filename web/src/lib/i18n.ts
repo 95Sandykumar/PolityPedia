@@ -139,6 +139,17 @@ export const dictionary = {
     // Home: the free sample card (issue 68-free-test-card-and-mock-list-cleanup).
     'home.freeTest': 'Start your free test',
     'home.freeTestHint': 'A full sample test for your exam. No payment needed.',
+    // Home: the open-sitting card (issue 69-continue-card). The first card on
+    // Home when a sitting is still open, so a student never has to remember
+    // which teacher, which set and which test they left half done.
+    'continue.title': 'Continue',
+    'continue.resume': 'Resume',
+    'continue.submit': 'Submit your finished paper',
+    'continue.practice': 'Practice',
+    'continue.exam': 'Exam',
+    'continue.saved': 'Saved questions',
+    'continue.question': 'Question',
+    'continue.expired': 'Time is over',
     'portfolio.notFound': 'Teacher not found',
     // DESIGN.md section 8: one word per tile, under an icon.
     'tile.videos': 'Videos',
@@ -1078,6 +1089,14 @@ export const dictionary = {
     'home.followingNone': 'किसी शिक्षक को फ़ॉलो करें, वे यहाँ दिखेंगे',
     'home.freeTest': 'अपना मुफ़्त टेस्ट शुरू करें',
     'home.freeTestHint': 'आपकी परीक्षा का पूरा नमूना टेस्ट। पेमेंट की ज़रूरत नहीं।',
+    'continue.title': 'जारी रखें',
+    'continue.resume': 'फिर से शुरू करें',
+    'continue.submit': 'अपना पूरा पेपर जमा करें',
+    'continue.practice': 'अभ्यास',
+    'continue.exam': 'परीक्षा',
+    'continue.saved': 'सहेजे गए प्रश्न',
+    'continue.question': 'प्रश्न',
+    'continue.expired': 'समय पूरा हो गया',
     'portfolio.notFound': 'शिक्षक नहीं मिला',
     'tile.videos': 'वीडियो',
     'tile.papers': 'पेपर',
