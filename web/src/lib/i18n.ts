@@ -150,6 +150,15 @@ export const dictionary = {
     'continue.saved': 'Saved questions',
     'continue.question': 'Question',
     'continue.expired': 'Time is over',
+    // Home: the "Today" card (issue 75-today-card). The due questions of the
+    // spaced-repetition schedule (ticket 74), at most 10, with one tap into the
+    // saved practise sitting (ticket 73). {n} is replaced in EVERY language
+    // line, so `both` mode stays right.
+    'today.title': 'Today',
+    'today.due': '{n} questions due',
+    'today.start': 'Start',
+    'today.caughtUp': 'You are all caught up',
+    'today.mocks': 'Try a mock test',
     'portfolio.notFound': 'Teacher not found',
     // DESIGN.md section 8: one word per tile, under an icon.
     'tile.videos': 'Videos',
@@ -1110,6 +1119,11 @@ export const dictionary = {
     'continue.saved': 'सहेजे गए प्रश्न',
     'continue.question': 'प्रश्न',
     'continue.expired': 'समय पूरा हो गया',
+    'today.title': 'आज',
+    'today.due': '{n} प्रश्न दोहराने हैं',
+    'today.start': 'शुरू करें',
+    'today.caughtUp': 'आपका सारा दोहराना पूरा है',
+    'today.mocks': 'एक मॉक टेस्ट करें',
     'portfolio.notFound': 'शिक्षक नहीं मिला',
     'tile.videos': 'वीडियो',
     'tile.papers': 'पेपर',
