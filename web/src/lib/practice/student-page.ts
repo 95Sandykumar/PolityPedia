@@ -35,7 +35,7 @@ import type { Question } from '@/lib/questions/types';
 import { readExamCatalogue } from '@/lib/teacher-exams/teacher-page';
 import {
   DEFAULT_MARKING,
-  markingOf,
+  markingOfTest,
   practiceHeading,
   type MockPracticeData,
 } from './types';
@@ -79,8 +79,8 @@ export interface MockPracticeOptions {
 }
 
 /**
- * The questions, the sitting, its answers so far, the exam's marking and the
- * line above the progress bar.
+ * The questions, the sitting, its answers so far, the TEST's marking (its own
+ * override, else the exam's) and the line above the progress bar.
  *
  * The sitting is RESUMED when one is open for the SAME test, mode and topic,
  * so re-opening the player does not lose what the student already answered and
@@ -128,7 +128,11 @@ export async function readMockPracticeData(
   ]);
 
   const exam = set ? exams.find((one) => one.id === set.examId) : undefined;
-  const marking = markingOf(exam ?? null);
+  // THE TEST's marking, not the exam's (issue 88): a +1 / 0 topic test inside a
+  // +4 / -1 exam must say "+1 per right", because that is what `score_attempt`
+  // stores. `markingOfTest` falls back to the exam for every half the teacher
+  // left null, so a test with no override is unchanged.
+  const marking = markingOfTest(test, exam ?? null);
   const heading = practiceHeading(test, exam ?? null, langMode);
 
   // No sitting is even attempted while the exam is open: Postgres would

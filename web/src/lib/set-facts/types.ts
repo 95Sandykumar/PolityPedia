@@ -133,6 +133,11 @@ export interface BuildSetFactsInput {
 }
 
 export function buildSetFacts(input: BuildSetFactsInput): SetFacts {
+  // STAYS THE EXAM's marking, on purpose (issue 88). A set holds many tests and
+  // each one may carry its own `marks_correct` / `marks_wrong` (0068), so there
+  // is no single per-test number to print on a set card. `markingOfTest` is for
+  // a screen that sits ONE test; this fact answers "what does this exam mark
+  // like?" before the student has picked a test at all.
   const { durations, exam } = input;
   const known = exam !== null && exam.marksCorrect !== null && exam.marksWrong !== null;
   const marking = known
