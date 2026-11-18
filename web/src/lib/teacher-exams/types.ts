@@ -109,6 +109,27 @@ export function nearestFutureExam<T extends { nextExamDate: string | null }>(
 }
 
 /**
+ * The nearest future date among the rows for THESE exams only, or null
+ * (issue 71-exam-countdown-own-exam).
+ *
+ * `examIds` is a whitelist and it fails closed: an empty list matches nothing,
+ * because a student who picked no exam has no exam to count down to. A row for
+ * an exam that is not on the list is dropped BEFORE the date compare, which is
+ * the whole of ticket 71: the nearest date is not the nearest date of MY exam.
+ * A UGC NET student used to count down to a CUET date their teacher announced
+ * (persona-2 step 1, gap 10).
+ */
+export function nearestFutureExamIn<
+  T extends { examId: string; nextExamDate: string | null },
+>(items: readonly T[], today: string, examIds: readonly string[]): T | null {
+  const wanted = new Set(examIds);
+  return nearestFutureExam(
+    items.filter((item) => wanted.has(item.examId)),
+    today,
+  );
+}
+
+/**
  * Short month names. A fixed table, not `Intl`: the build must give the same
  * string on every machine, and DESIGN.md keeps numbers in Latin digits in both
  * languages, which `Intl` with a Hindi locale does not promise.

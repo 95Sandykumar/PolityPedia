@@ -41,6 +41,12 @@
  * to remember which teacher, which set and which test to tap back into
  * (persona-2 step 1, gap 6). Finishing beats starting, so this card sits above
  * the next-exam card. No open sitting, or a failed read: no card.
+ *
+ * Issue 71-exam-countdown-own-exam: the next-exam card counts down to the
+ * student's OWN exam. The date read is handed `examIds`, the onboarding choice
+ * this page already read, so a UGC NET student can no longer be shown the CUET
+ * date their teacher announced (persona-2 step 1, gap 10). No date for one of
+ * their own exams, or no exam chosen: no card, and no date read at all.
  */
 import { ContinueCard } from '@/components/continue-card';
 import { FreeTestCard } from '@/components/free-test-card';
@@ -91,7 +97,7 @@ export default async function HomePage() {
   ] = configured
     ? await Promise.all([
         readHomePostsResult(session, teachers),
-        readHomeExam(session, teachers),
+        readHomeExam(session, teachers, examIds),
         wantsFreeSample
           ? readFreeSample(session, examIds)
           : Promise.resolve(readOk<FreeSample | null>(null)),
