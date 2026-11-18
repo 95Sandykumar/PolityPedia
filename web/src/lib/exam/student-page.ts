@@ -37,7 +37,7 @@ import { createSupabaseMocksClient } from '@/lib/mocks/supabase-mocks-client';
 import type { MockTest } from '@/lib/mocks/types';
 import { createSupabaseQuestionsClient } from '@/lib/questions/supabase-questions-client';
 import type { Question } from '@/lib/questions/types';
-import { DEFAULT_MARKING, markingOf, practiceHeading } from '@/lib/practice/types';
+import { DEFAULT_MARKING, markingOfTest, practiceHeading } from '@/lib/practice/types';
 import { readExamCatalogue } from '@/lib/teacher-exams/teacher-page';
 import type { ExamLoadOptions } from './exam-route';
 import {
@@ -67,7 +67,8 @@ const EMPTY: ExamLoad = {
 
 /**
  * The exam payload: stripped questions, the timed sitting, its answers so far,
- * the exam's marking, the heading and the duration the clock was built from.
+ * the TEST's marking (its own override, else the exam's), the heading and the
+ * duration the clock was built from.
  *
  * Four reads fail SOFT (a page that still renders). The SITTING does not: with
  * no sitting there is nowhere to put an answer, and a timed player that
@@ -104,7 +105,10 @@ export async function readExamLoad(
   ]);
 
   const exam = set ? exams.find((one) => one.id === set.examId) : undefined;
-  const marking = markingOf(exam ?? null);
+  // THE TEST's marking, not the exam's (issue 88): a +1 / 0 topic test inside a
+  // +4 / -1 exam must score on screen the way `score_attempt` scores it in the
+  // database. A test with no override reads the exam exactly as before.
+  const marking = markingOfTest(test, exam ?? null);
   const heading = practiceHeading(test, exam ?? null, langMode);
 
   // `start: false` (the GET load route, ticket 59) is READ ONLY: the open
@@ -241,7 +245,9 @@ export async function readExamIntro(
   const base = {
     questionCount: questions.length,
     durationMin,
-    marking: markingOf(exam ?? null),
+    // The TEST's marking, so the start screen's "+4 per right, -1 per wrong"
+    // line promises the scheme the sitting is actually scored with (issue 88).
+    marking: markingOfTest(test, exam ?? null),
     heading: practiceHeading(test, exam ?? null, langMode),
   };
 
