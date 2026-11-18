@@ -18,6 +18,12 @@
  * ATTEMPT read does not: with no attempt there is nowhere to put an answer,
  * and a player that silently drops answers would be worse than a page that
  * says it is not ready.
+ *
+ * NOR DOES THE ANSWER READ (ticket 89b). A resumed sitting whose answers could
+ * not be read would open blank, and the first tap would write those blanks over
+ * what is stored, so a failure there reports `readFailed` and withholds the
+ * sitting instead. The one read that still swallows is `openOrStartForPaper`,
+ * whose throw is also how Postgres refuses a sitting.
  */
 import type { AuthSession } from '@/lib/auth/types';
 import type { Exam } from '@/lib/exams/types';
@@ -81,13 +87,28 @@ export async function readPracticeData(
     }
   }
 
+  // STILL SWALLOWED, on purpose. `openOrStartForPaper` throws when Postgres
+  // refuses the INSERT, and that refusal is how a parent a student may not sit
+  // says no, so the throw has to become the "nothing to sit" payload below.
   const attempt = await client
     .openOrStartForPaper({ paperId, mode })
     .catch(() => null);
   if (!attempt) return { questions, attempt: null, answers: [] };
 
-  const answers = await client.listAnswers(attempt.id).catch(() => new Map());
-  return { questions, attempt, answers: [...answers.entries()] };
+  // NOT SOFT (ticket 89b). This is what the player starts from, so an unread
+  // answer list would hand a RESUMED sitting back with every question blank,
+  // and the player writes a tap straight back, so those blanks would land on
+  // top of what is stored. The sitting is withheld WITH the flag, because that
+  // pair is what the play page draws as "Could not start" with the button still
+  // there to tap again; handing the sitting over with no answers is the bug.
+  // A sitting with nothing answered yet is a 200 with an empty list, and that
+  // still reads as empty.
+  try {
+    const answers = await client.listAnswers(attempt.id);
+    return { questions, attempt, answers: [...answers.entries()] };
+  } catch {
+    return { questions, attempt: null, answers: [], readFailed: true };
+  }
 }
 
 /**

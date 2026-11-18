@@ -84,8 +84,8 @@ const ALLOWED: Record<string, { readonly count: number; readonly why: string }> 
   // (catalogue, marking, the heading) only change wording on a page that
   // renders either way.
   'src/lib/attempts/student-page.ts#readPracticeData': {
-    count: 2,
-    why: 'practice player: no sitting already has its own message, not an empty state (the ticket 59 open-sitting look-up is NOT swallowed: it sets readFailed)',
+    count: 1,
+    why: 'practice player (ticket 89b): only openOrStartForPaper is left, because its throw is also how Postgres refuses a sitting; the answer read now sets readFailed and withholds the sitting, and the ticket 59 open-sitting look-up was never swallowed either',
   },
   'src/lib/exam/student-page.ts#readExamIntro': {
     count: 3,
@@ -96,8 +96,8 @@ const ALLOWED: Record<string, { readonly count: number; readonly why: string }> 
     why: 'exam player (ticket 89a): the sitting LOOK-UP and the answer read both fail hard now; what is left is the four reads that only change wording, plus openOrStartExam, whose throw is also how Postgres refuses a locked or archived test',
   },
   'src/lib/practice/student-page.ts#readMockPracticeData': {
-    count: 4,
-    why: 'mock player: same shape as readExamLoad (the ticket 59 open-sitting look-up sets readFailed, never swallowed)',
+    count: 3,
+    why: 'mock player (ticket 89b): the answer read now sets readFailed and withholds the sitting; what is left is the exam catalogue and the set, which only change wording, plus openOrStartForTest, whose throw is also how Postgres refuses a locked or archived test',
   },
 
   // Not a list and not an empty state: the student's own language. A failed
