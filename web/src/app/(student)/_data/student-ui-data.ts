@@ -50,17 +50,46 @@ export function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((b - a) / 86_400_000);
 }
 
-/** The nearest future exam across the teachers this student follows. */
+/** Injected in tests only. Production passes nothing: real env, real clock. */
+export interface HomeExamOptions {
+  env?: Record<string, string | undefined>;
+  fetchImpl?: typeof fetch;
+  /** The day to count from, as `YYYY-MM-DD`. Defaults to the local day. */
+  today?: string;
+}
+
+/**
+ * The nearest future date among the followed teachers' dates FOR THE STUDENT'S
+ * OWN EXAMS (issue 71-exam-countdown-own-exam).
+ *
+ * `examIds` is the student's onboarding choice, which Home already has from
+ * `readStudentContext`, so this costs no extra request. It is a whitelist and
+ * it fails closed: no chosen exam means no card, and not one date read runs.
+ *
+ * Before this ticket the card took the nearest date across EVERY exam of every
+ * followed teacher. A UGC NET student whose teacher also teaches CUET was
+ * counting down to the CUET date: the number was right and the exam was
+ * somebody else's (persona-2 step 1, gap 10).
+ *
+ * The date is still the TEACHER'S date, never an official one, so the caller
+ * keeps showing whose date it is.
+ */
 export async function readHomeExam(
   session: AuthSession | null,
   teachers: readonly PublicTeacher[],
+  examIds: readonly string[],
+  options: HomeExamOptions = {},
 ): Promise<HomeExam | null> {
-  if (!session || teachers.length === 0) return null;
-  const today = todayIso();
+  if (!session || teachers.length === 0 || examIds.length === 0) return null;
+  const today = options.today ?? todayIso();
   const found = await Promise.all(
     teachers.slice(0, MAX_EXAM_LOOKUPS).map(async (teacher) => ({
       teacher,
-      exam: await readNextExam(session, teacher.userId, today).catch(() => null),
+      exam: await readNextExam(session, teacher.userId, today, {
+        examIds,
+        ...(options.env ? { env: options.env } : {}),
+        ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+      }).catch(() => null),
     })),
   );
 
