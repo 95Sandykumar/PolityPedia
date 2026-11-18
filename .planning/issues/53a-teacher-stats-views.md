@@ -1,6 +1,6 @@
 ---
 id: 53a-teacher-stats-views
-status: todo
+status: done
 type: afk
 depends_on: [49-subjects-and-topics]
 ---
@@ -22,3 +22,5 @@ PGlite: a teacher cannot read another teacher's batch stats or follower counts; 
 
 ## Scope guard
 No UI in this slice. No per-student timeline, CSV export, percentile prediction (Upcoming). Do not apply the migration live. Never edit an existing migration.
+
+<!-- ralph 2026-11-18T08:41:10.108Z: committed + tests pass -->

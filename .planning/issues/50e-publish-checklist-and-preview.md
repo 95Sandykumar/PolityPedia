@@ -1,6 +1,6 @@
 ---
 id: 50e-publish-checklist-and-preview
-status: todo
+status: blocked
 type: afk
 depends_on: [50d-bulk-paste-ui]
 ---
@@ -20,3 +20,5 @@ Unit tests for `publishChecklist` (each hard error, each warning, clean set). Ro
 
 ## Scope guard
 No new migration. No change to `publish_mock_set()` rules. Do not edit package.json.
+
+<!-- ralph 2026-11-18T08:20:02.635Z: upstream 50a-mock-editor-reorder blocked -->

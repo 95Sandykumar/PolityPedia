@@ -1,6 +1,6 @@
 ---
 id: 79a-display-name-schema
-status: todo
+status: done
 type: afk
 depends_on: [53a-teacher-stats-views]
 ---
@@ -25,3 +25,5 @@ Privacy: ask for nothing else (no phone, no email, no photo). The name is never 
 
 ## Notes / scope guard
 No UI, no service code (79b, 79c). Do not change `teachers_public`. No avatars. Never edit an existing migration.
+
+<!-- ralph 2026-11-18T09:58:16.528Z: committed + tests pass -->

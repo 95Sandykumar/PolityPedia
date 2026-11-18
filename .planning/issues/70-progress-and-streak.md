@@ -1,6 +1,6 @@
 ---
 id: 70-progress-and-streak
-status: split
+status: blocked
 type: afk
 depends_on: [69-continue-card]
 ---
@@ -29,3 +29,5 @@ B8: one query for the section. Check existing indexes on attempts and attempt an
 
 ## Notes / scope guard
 No leaderboard, no goals, no topic split (ticket 77).
+
+<!-- ralph 2026-11-18T09:52:59.644Z: stuck: already split on unmerged ralph/night-2026-11-18-59536 -- merge it to advance the board -->

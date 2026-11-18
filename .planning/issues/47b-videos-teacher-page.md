@@ -1,6 +1,6 @@
 ---
 id: 47b-videos-teacher-page
-status: todo
+status: blocked
 type: afk
 depends_on: [47a-videos-schema-and-url-parser]
 ---
@@ -21,3 +21,5 @@ Route tests with a fake oEmbed fetch (youtube ok, youtube oEmbed failure still s
 
 ## Scope guard
 No student page changes (47c). No YouTube Data API, no Instagram Graph API, no scraping. No new migration. Do not edit package.json.
+
+<!-- ralph 2026-11-18T09:33:29.914Z: no new commit -- slice unfinished -->

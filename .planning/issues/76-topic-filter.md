@@ -1,6 +1,6 @@
 ---
 id: 76-topic-filter
-status: split
+status: blocked
 type: afk
 depends_on: [68-free-test-card-and-mock-list-cleanup, 49-subjects-and-topics]
 ---
@@ -25,3 +25,5 @@ Reuse the topics read rules from (see slices). A page view must not write: the s
 
 ## Notes / scope guard
 No weak-topic logic (ticket 77).
+
+<!-- ralph 2026-11-18T08:41:16.406Z: stuck: already split on unmerged ralph/night-2026-11-18-59536 -- merge it to advance the board -->

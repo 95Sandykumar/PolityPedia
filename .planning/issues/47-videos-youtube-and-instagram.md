@@ -1,6 +1,6 @@
 ---
 id: 47-videos-youtube-and-instagram
-status: split
+status: blocked
 type: afk
 depends_on: [46-teacher-setup-checklist]
 ---
@@ -25,3 +25,5 @@ Parser: 15+ URL cases. PGlite: instagram row without url refused, youtube row wi
 
 ## Scope guard
 No YouTube Data API, no Instagram Graph API, no scraping. Do not apply the migration live.
+
+<!-- ralph 2026-11-18T08:06:12.244Z: ticket 47 is a split parent (status: split, "do not build this file"); queue 47a, 47b, 47c instead. -->

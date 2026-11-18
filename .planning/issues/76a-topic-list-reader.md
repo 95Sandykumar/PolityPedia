@@ -1,6 +1,6 @@
 ---
 id: 76a-topic-list-reader
-status: todo
+status: done
 type: afk
 depends_on: [68-free-test-card-and-mock-list-cleanup, 49-subjects-and-topics]
 ---
@@ -23,3 +23,5 @@ Reuse the topics read rules from 0068. Read only.
 
 ## Notes / scope guard
 No UI (76b). No migration. No weak-topic logic (ticket 77).
+
+<!-- ralph 2026-11-18T09:00:05.437Z: committed + tests pass -->

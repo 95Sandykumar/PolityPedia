@@ -1,6 +1,6 @@
 ---
 id: 50a-mock-editor-reorder
-status: todo
+status: blocked
 type: afk
 depends_on: [49-subjects-and-topics]
 ---
@@ -21,3 +21,5 @@ PGlite: reorder keeps numbers 1..n with no gaps; wrong id list refused; another 
 
 ## Scope guard
 No duplicate, move, bulk paste or autosave here. Do not edit package.json. Do not apply the migration live. Never edit an existing migration.
+
+<!-- ralph 2026-11-18T08:20:02.621Z: no new commit -- slice unfinished -->

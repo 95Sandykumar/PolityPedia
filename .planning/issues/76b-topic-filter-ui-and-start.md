@@ -1,6 +1,6 @@
 ---
 id: 76b-topic-filter-ui-and-start
-status: todo
+status: blocked
 type: afk
 depends_on: [76a-topic-list-reader]
 ---
@@ -24,3 +24,5 @@ A page view must not write: the sitting starts on a Start tap.
 
 ## Notes / scope guard
 No migration. No weak-topic logic (ticket 77).
+
+<!-- ralph 2026-11-18T10:21:57.219Z: no new commit -- slice unfinished -->

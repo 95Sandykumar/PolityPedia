@@ -1,6 +1,6 @@
 ---
 id: 89b-attempts-and-practice-page-reads
-status: todo
+status: done
 type: afk
 depends_on: [89a-exam-and-attempts-route-reads]
 ---
@@ -18,3 +18,5 @@ Sites in this slice: `listAnswers(...).catch(() => new Map())` in `web/src/lib/a
 
 ## Scope guard
 No migration. No UI redesign. Do not touch the exam page or the attempts route (89a).
+
+<!-- ralph 2026-11-18T10:36:53.449Z: committed + tests pass -->

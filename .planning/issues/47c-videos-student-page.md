@@ -1,6 +1,6 @@
 ---
 id: 47c-videos-student-page
-status: todo
+status: blocked
 type: afk
 depends_on: [47b-videos-teacher-page]
 ---
@@ -21,3 +21,5 @@ Reader test: hidden videos are not returned; order respected. Component test: ch
 
 ## Scope guard
 No embeds, no new migration, no teacher-side changes. Do not edit package.json.
+
+<!-- ralph 2026-11-18T09:33:29.917Z: upstream 47b-videos-teacher-page blocked -->

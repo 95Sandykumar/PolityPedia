@@ -1,6 +1,6 @@
 ---
 id: 79c-display-name-in-reports
-status: todo
+status: blocked
 type: afk
 depends_on: [79a-display-name-schema, 53c-batch-insights-tab]
 ---
@@ -24,3 +24,5 @@ The name is never shown to other students.
 
 ## Notes / scope guard
 No migration. Do not change `teachers_public`. No avatars.
+
+<!-- ralph 2026-11-18T08:20:02.630Z: upstream 50a-mock-editor-reorder blocked -->

@@ -1,6 +1,6 @@
 ---
 id: 70b-progress-in-me
-status: todo
+status: done
 type: afk
 depends_on: [70a-progress-schema]
 ---
@@ -25,3 +25,5 @@ B8: one query for the section. Read only.
 
 ## Notes / scope guard
 No migration. No leaderboard, no goals, no topic split (ticket 77).
+
+<!-- ralph 2026-11-18T10:59:54.992Z: committed + tests pass -->

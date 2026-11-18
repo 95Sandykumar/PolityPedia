@@ -1,6 +1,6 @@
 ---
 id: 52-batch-announcements
-status: split
+status: blocked
 type: afk
 depends_on: [51-batch-invite-links]
 ---
@@ -23,3 +23,5 @@ PGlite: non-member cannot read, member cannot write, second pin refused, archive
 
 ## Scope guard
 No replies, reactions or student posts. No push notifications. Do not apply the migration live.
+
+<!-- ralph 2026-11-18T08:07:42.771Z: upstream 50-mock-editor-power-tools blocked -->

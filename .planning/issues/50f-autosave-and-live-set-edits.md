@@ -1,6 +1,6 @@
 ---
 id: 50f-autosave-and-live-set-edits
-status: todo
+status: blocked
 type: afk
 depends_on: [50e-publish-checklist-and-preview]
 ---
@@ -20,3 +20,5 @@ Fake-timer test: ten edits inside 1.5 s send one request; a failed save shows Re
 
 ## Scope guard
 No new migration unless the `edited` mark has no column yet and cannot be derived; if one is strictly needed, use the next free number after 0069 at build time (check `web/supabase/migrations` for what is already taken) and say why in the header. No .docx import, no question bank, no AI writer. Do not edit package.json.
+
+<!-- ralph 2026-11-18T08:20:02.636Z: upstream 50a-mock-editor-reorder blocked -->

@@ -1,6 +1,6 @@
 ---
 id: 50b-mock-editor-duplicate-and-move
-status: todo
+status: blocked
 type: afk
 depends_on: [50a-mock-editor-reorder]
 ---
@@ -20,3 +20,5 @@ PGlite: duplicate test copies questions unchecked and numbered 1..n; duplicate q
 
 ## Scope guard
 No bulk paste, no autosave. Do not edit package.json. Do not apply the migration live. Never edit an existing migration.
+
+<!-- ralph 2026-11-18T08:20:02.623Z: upstream 50a-mock-editor-reorder blocked -->

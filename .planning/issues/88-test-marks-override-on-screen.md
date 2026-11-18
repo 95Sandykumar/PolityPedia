@@ -1,6 +1,6 @@
 ---
 id: 88-test-marks-override-on-screen
-status: split
+status: blocked
 type: afk
 depends_on: [49-subjects-and-topics]
 ---
@@ -17,3 +17,5 @@ PolityPedia is a Next.js web app in `web/`. Ticket 49 (migration 0068) lets a te
 
 ## Scope guard
 No migration. No change to `score_attempt`.
+
+<!-- ralph 2026-11-18T09:00:14.801Z: stuck: already split on unmerged ralph/night-2026-11-18-59536 -- merge it to advance the board -->

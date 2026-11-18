@@ -1,6 +1,6 @@
 ---
 id: 52c-announcements-student-side
-status: todo
+status: blocked
 type: afk
 depends_on: [52a-announcements-schema]
 ---
@@ -19,3 +19,5 @@ Reader tests: unread logic (no posts, new post, read, pinned ordering); a studen
 
 ## Scope guard
 No teacher UI (52b), no attach-a-test (52d). No replies or reactions. No new migration. Do not edit package.json.
+
+<!-- ralph 2026-11-18T08:20:02.627Z: upstream 50a-mock-editor-reorder blocked -->
