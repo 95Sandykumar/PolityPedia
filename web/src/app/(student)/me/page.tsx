@@ -16,6 +16,13 @@
  * who is actually signed in. It is the only way to clear the 7 day session
  * cookie off a shared phone.
  *
+ * "Your progress" (issue 70b-progress-in-me) is the FOURTH section, right
+ * under Account. Walk persona-2 step 12: a student could take ten mock tests
+ * and nothing in the app ever added them up. It is ONE call
+ * (`student_progress()`, 0073) for four numbers and a 14 day strip (B8), and
+ * it carries its own three states, so a broken read shows Retry there and
+ * leaves the rest of the tab alone.
+ *
  * Student-ui pass (2026-11-06): the tab is now three labelled sections.
  * Account (who is signed in, and the plan they are on), Settings (language and
  * plans) and Session (sign out). The e-mail comes out of the student's own
@@ -27,10 +34,14 @@ import Link from 'next/link';
 import { InstallApp } from '@/components/install-app';
 import { LanguageSetting } from '@/components/language-setting';
 import { SignOutButton } from '@/components/sign-out-button';
+import { ProgressSection } from '@/components/progress-section';
 import { CARD, IconChip, Lines, PageHeader, SectionTitle } from '@/components/student-ui';
 import { SESSION_COOKIE, decodeSession } from '@/lib/auth/session';
 import { createSupabaseExamsClient } from '@/lib/exams/supabase-exams-client';
 import { DEFAULT_MODE, plain, type LangMode, type MessageKey } from '@/lib/i18n';
+import { readStudentProgressResult } from '@/lib/progress/student-page';
+import type { StudentProgress } from '@/lib/progress/types';
+import { readOk } from '@/lib/read-result';
 import { emailFromToken, readPlanState } from '../_data/student-ui-data';
 
 const PLAN_KEY: Record<string, MessageKey> = {
@@ -59,6 +70,13 @@ export default async function MePage() {
   }
 
   const plan = configured ? await readPlanState(session) : { plan: null, validUntil: null };
+  // No keys or no session is "there is no progress to show", which the section
+  // draws as nothing at all. A CONFIGURED app that cannot read is a failure,
+  // and the section says so with Retry rather than showing zeros.
+  const progress =
+    configured && session
+      ? await readStudentProgressResult(session)
+      : readOk<StudentProgress | null>(null);
   const email = emailFromToken(session?.accessToken);
   const planKey: MessageKey = plan.plan ? (PLAN_KEY[plan.plan] ?? 'sui.mePlanFree') : 'sui.mePlanFree';
   const initial = (email ?? '?').charAt(0).toUpperCase();
@@ -89,6 +107,8 @@ export default async function MePage() {
           </div>
         </div>
       </section>
+
+      <ProgressSection read={progress} mode={mode} />
 
       <section aria-label={plain('sui.mePreferences', mode)} className="flex flex-col gap-3">
         <SectionTitle Icon={Languages} titleKey="sui.mePreferences" mode={mode} />
