@@ -42,6 +42,14 @@
  * (persona-2 step 1, gap 6). Finishing beats starting, so this card sits above
  * the next-exam card. No open sitting, or a failed read: no card.
  *
+ * Issue 75-today-card: a "Today" card under Continue says how many saved
+ * questions are DUE for review (ticket 74's schedule, at most 10) and starts
+ * ticket 73's saved sitting on one tap. The two features were only reachable
+ * from the Saved tab, which a student has to remember to open (persona-2
+ * opportunity 2, gap 6). Nothing due says so and offers a mock test instead.
+ * The order of the cards is Continue, Today, exam countdown, then the lists. A
+ * FAILED read draws no card: "all caught up" would stop a student revising.
+ *
  * Issue 71-exam-countdown-own-exam: the next-exam card counts down to the
  * student's OWN exam. The date read is handed `examIds`, the onboarding choice
  * this page already read, so a UGC NET student can no longer be shown the CUET
@@ -55,12 +63,14 @@ import { PostList } from '@/components/post-list';
 import { PublicLanding } from '@/components/public-landing';
 import { PageHeader } from '@/components/student-ui';
 import { TeachersList } from '@/components/teachers-list';
+import { TodayCard } from '@/components/today-card';
 import { readOpenAttempt, type OpenAttempt } from '@/lib/attempts/open-attempt';
 import { readFollowedTeachersResult, readStudentContext } from '@/lib/follows/student-page';
 import { readFreeSample, type FreeSample } from '@/lib/mocks/free-sample';
 import { readHomePostsResult } from '@/lib/posts/server-posts';
 import type { FeedPost } from '@/lib/posts/types';
 import { readOk, type ReadResult } from '@/lib/read-result';
+import { caughtUpHref, readDueTodayResult, type DueToday } from '@/lib/saved/due-today';
 import type { PublicTeacher } from '@/lib/teachers/types';
 import { readHomeExam } from './_data/student-ui-data';
 
@@ -89,11 +99,12 @@ export default async function HomePage() {
   // Issue 69: the open sitting rides in the SAME round as the notices, so the
   // first card on Home costs no extra wait. It needs nothing from the teachers
   // read: `attempts_select_own` (0013) decides the row from the token alone.
-  const [postsRead, homeExam, sampleRead, openRead]: [
+  const [postsRead, homeExam, sampleRead, openRead, dueRead]: [
     ReadResult<FeedPost[]>,
     Awaited<ReturnType<typeof readHomeExam>>,
     ReadResult<FreeSample | null>,
     ReadResult<OpenAttempt | null>,
+    ReadResult<DueToday>,
   ] = configured
     ? await Promise.all([
         readHomePostsResult(session, teachers),
@@ -102,18 +113,27 @@ export default async function HomePage() {
           ? readFreeSample(session, examIds)
           : Promise.resolve(readOk<FreeSample | null>(null)),
         readOpenAttempt(session),
+        // Issue 75: the due list rides in the SAME round as the notices, and it
+        // is the Saved tab's one request, due dates and all (B8). READ ONLY:
+        // the sitting is created by the Start tap, never by this page view.
+        readDueTodayResult(session),
       ])
     : [
         readOk<FeedPost[]>([]),
         null,
         readOk<FreeSample | null>(null),
         readOk<OpenAttempt | null>(null),
+        readOk<DueToday>({ count: 0, items: [] }),
       ];
   const posts: FeedPost[] = postsRead.ok ? postsRead.data : [];
   const freeSample: FreeSample | null = sampleRead.ok ? sampleRead.data : null;
   // A FAILED read is not "nothing open": both hide the card, and the failure is
   // already filed as an admin alert by the reader (54a).
   const openAttempt: OpenAttempt | null = openRead.ok ? openRead.data : null;
+  // A FAILED due read draws NO card. `{ ok: true, count: 0 }` is the only thing
+  // allowed to say "You are all caught up": telling that to a student who has
+  // twelve questions waiting is how they stop revising (54a, issue 75).
+  const due: DueToday | null = dueRead.ok ? dueRead.data : null;
 
   // The followed list is the notices' FILTER as well as the teacher strip. So
   // if that read broke, the notices are untrustworthy too even when their own
@@ -125,6 +145,10 @@ export default async function HomePage() {
       <PageHeader titleKey="nav.home" mode={mode} />
 
       {openAttempt ? <ContinueCard open={openAttempt} mode={mode} /> : null}
+
+      {due ? (
+        <TodayCard count={due.count} mocksHref={caughtUpHref(teachers)} mode={mode} />
+      ) : null}
 
       {homeExam ? (
         <HomeExamCard
