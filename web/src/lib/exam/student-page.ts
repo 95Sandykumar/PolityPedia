@@ -70,10 +70,17 @@ const EMPTY: ExamLoad = {
  * the TEST's marking (its own override, else the exam's), the heading and the
  * duration the clock was built from.
  *
- * Four reads fail SOFT (a page that still renders). The SITTING does not: with
- * no sitting there is nowhere to put an answer, and a timed player that
- * silently drops answers is worse than a page that says it is not ready. That
- * is also how a locked test ends up saying so.
+ * FOUR READS FAIL SOFT, and they are the ones that only change WORDING on a
+ * page that renders either way: the test row, the question list, the exam
+ * catalogue and the set. Two more fail soft after submit (the key and the
+ * prose), which costs the green ticks on the review and never the score.
+ *
+ * THE SITTING AND ITS ANSWERS DO NOT (ticket 89a). With no sitting there is
+ * nowhere to put an answer, and a resumed sitting with unread answers opens
+ * blank and then overwrites what was stored, so both failures stop the load
+ * and the route answers 502, which the screen draws with Retry. The one
+ * exception is `openOrStartExam`: its throw is also how Postgres refuses a
+ * locked or archived test, so that one still becomes the "not ready" payload.
  */
 export async function readExamLoad(
   session: AuthSession | null,
@@ -115,12 +122,19 @@ export async function readExamLoad(
   // sitting, else the latest submitted one. It never inserts, so re-reading
   // after submit cannot spawn a phantom open sitting with a running clock.
   // Only `start: true` (POST /start) creates or resumes.
+  // ONLY THE START SWALLOWS (ticket 89a). The two calls look alike and are
+  // not: `openOrStartExam` THROWS when Postgres refuses the INSERT, which is
+  // how a locked test (`attempts_mock_needs_access`) and an archived one
+  // (`attempts_no_new_on_archived`) say no, so that throw has to become the
+  // "not ready" payload below. `findLatestExam` only READS, and PostgREST
+  // answers 200 with an empty list when there is genuinely no sitting, so a
+  // non-ok status there is a FAILURE and is left to travel: the route answers
+  // 502 and the screen offers Retry. Caught, a 401 from an expired token
+  // reached the start screen as "your teacher has not set this up".
   const examClient = createSupabaseExamClient(clientOptions(session));
-  const attempt = await (
-    start
-      ? examClient.openOrStartExam({ testId, topicId, durationMin })
-      : examClient.findLatestExam({ testId, topicId })
-  ).catch(() => null);
+  const attempt = start
+    ? await examClient.openOrStartExam({ testId, topicId, durationMin }).catch(() => null)
+    : await examClient.findLatestExam({ testId, topicId });
 
   if (!attempt) {
     // Issue 45-keep-money-and-scores. No sitting could be opened or resumed,
@@ -142,9 +156,13 @@ export async function readExamLoad(
   const revealed = attempt.submittedAt !== null;
 
   const [answers, keys, explanations] = await Promise.all([
-    createSupabaseAttemptsClient(clientOptions(session))
-      .listAnswers(attempt.id)
-      .catch(() => new Map()),
+    // NOT SOFT (ticket 89a). A RESUMED sitting whose answers could not be read
+    // would open with every question blank, and the player writes a tap
+    // straight back, so the blanks would land on top of what was stored. The
+    // throw travels to the route, which answers 502, and the screen offers
+    // Retry. A sitting with nothing answered yet is a 200 with an empty list,
+    // and that still reads as empty.
+    createSupabaseAttemptsClient(clientOptions(session)).listAnswers(attempt.id),
     // THE REVIEW, and only the review, asks for the key. Postgres agrees
     // twice over: the sitting is submitted, so `question_keys()` no longer
     // refuses (issue 30-exam-key-lock). A failure here costs the green ticks
