@@ -17,6 +17,13 @@
  *
  * Opening the page sets the `pp_setup_seen` marker, which is what makes the
  * first-sign-in redirect fire once.
+ *
+ * An ALIAS teacher has no Photo step at all (87-alias-teacher-photo-privacy):
+ * the `avatars` bucket is public, so their real face may not be uploaded. The
+ * step list comes from `computeSetupProgress`, which drops it, so "4 of 4 done"
+ * stays reachable. If the mode could not be read the step still shows and the
+ * route refuses the upload; `code: 'alias'` in that reply is what puts the
+ * English AND Hindi reason on the screen.
  */
 import { Check } from 'lucide-react';
 import Link from 'next/link';
@@ -26,7 +33,6 @@ import { DEFAULT_MODE, plain, type LangMode, type MessageKey } from '@/lib/i18n'
 import { cropToAvatarWebp } from '@/lib/teacher-setup/crop-photo';
 import {
   SETUP_SEEN_COOKIE,
-  SETUP_STEP_IDS,
   computeSetupProgress,
   type SetupFacts,
   type SetupStepId,
@@ -85,7 +91,7 @@ export function TeacherSetup({
 
   function go(index: number) {
     setNote(null);
-    setActive(Math.min(index, SETUP_STEP_IDS.length - 1));
+    setActive(Math.max(0, Math.min(index, progress.steps.length - 1)));
   }
 
   async function postJson(body: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
@@ -152,9 +158,14 @@ export function TeacherSetup({
       const res = await call('/api/teacher/photo', { method: 'POST', body: form });
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) {
+        const aliased = data.code === 'alias';
         return setNote({
           kind: 'error',
-          text: res.status === 413 ? p('setup.photo.tooBig') : p('setup.photo.failed'),
+          text: aliased
+            ? p('setup.photo.aliasOnly')
+            : res.status === 413
+              ? p('setup.photo.tooBig')
+              : p('setup.photo.failed'),
         });
       }
       setState((s) => ({ ...s, photoUrl: typeof data.photoUrl === 'string' ? data.photoUrl : 'saved' }));
@@ -176,12 +187,15 @@ export function TeacherSetup({
       onDone();
     });
 
-  const id = SETUP_STEP_IDS[active];
+  // The list can be shorter than SETUP_STEP_IDS (no Photo step in alias mode),
+  // so every index here is read off `progress.steps`, never off the constant.
+  const current = progress.steps[Math.min(active, progress.steps.length - 1)];
+  const id = current.id;
   const next = (
     <div className="flex flex-col gap-2 sm:flex-row">
-      {active < SETUP_STEP_IDS.length - 1 ? (
+      {active < progress.steps.length - 1 ? (
         <button type="button" onClick={() => go(active + 1)} className={cn(QUIET_BUTTON, 'sm:w-auto')}>
-          {p(progress.steps[active].done ? 'setup.next' : 'setup.skip')}
+          {p(current.done ? 'setup.next' : 'setup.skip')}
         </button>
       ) : null}
     </div>
