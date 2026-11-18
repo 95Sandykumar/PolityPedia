@@ -124,7 +124,14 @@ export async function handleStartAttempt({
           });
     if (!attempt) return { status: 502, body: { error: 'start failed' } };
 
-    const answers = await client.listAnswers(attempt.id).catch(() => new Map());
+    // NOT SOFT (ticket 89a). This reply is what the player starts from, so an
+    // unread answer list would hand a RESUMED sitting back with every question
+    // blank, and the first tap would write those blanks over what is stored.
+    // The throw falls into the catch below: 502 "start failed", which the start
+    // screen draws with its message and the button still there to tap again. A
+    // brand new sitting really has no answers, and that is a 200 with an empty
+    // list, which still reads as empty.
+    const answers = await client.listAnswers(attempt.id);
     return { status: 200, body: { attempt, answers: [...answers.entries()] } };
   } catch {
     return { status: 502, body: { error: 'start failed' } };
