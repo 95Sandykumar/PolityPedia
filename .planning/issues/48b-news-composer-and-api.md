@@ -1,6 +1,6 @@
 ---
 id: 48b-news-composer-and-api
-status: todo
+status: blocked
 type: afk
 depends_on: [48a-news-schema-and-link-preview]
 ---
@@ -21,3 +21,5 @@ Route tests with fake fetcher: preview stored on save; link unchanged on edit me
 
 ## Scope guard
 No student page changes (48c). No audio upload. No rich text editor dependency. No new migration. Do not edit package.json.
+
+<!-- ralph 2026-11-18T10:42:13.792Z: no new commit -- slice unfinished -->

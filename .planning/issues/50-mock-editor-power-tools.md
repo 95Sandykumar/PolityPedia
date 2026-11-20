@@ -1,6 +1,6 @@
 ---
 id: 50-mock-editor-power-tools
-status: split
+status: blocked
 type: afk
 depends_on: [49-subjects-and-topics]
 ---
@@ -34,3 +34,5 @@ Parser: 12+ cases incl. Hindi, broken option count, missing answer, 201 rows. PG
 
 ## Scope guard
 No .docx import, no question bank, no AI writer (Upcoming). Do not edit package.json.
+
+<!-- ralph 2026-11-18T08:07:42.765Z: ticket 50 is status split and says "do not build this file"; its six slices 50a-50f are the real work -->

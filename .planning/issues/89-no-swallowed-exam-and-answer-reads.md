@@ -1,6 +1,6 @@
 ---
 id: 89-no-swallowed-exam-and-answer-reads
-status: split
+status: blocked
 type: afk
 depends_on: [86-rest-readers-throw-on-http-error]
 ---
@@ -19,3 +19,5 @@ PolityPedia is a Next.js web app in `web/`. Ticket 86 made the REST clients thro
 
 ## Scope guard
 No migration. No UI redesign.
+
+<!-- ralph 2026-11-18T09:15:16.952Z: stuck: already split on unmerged ralph/night-2026-11-18-59536 -- merge it to advance the board -->

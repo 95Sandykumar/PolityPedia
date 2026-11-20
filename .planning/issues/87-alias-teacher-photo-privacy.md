@@ -1,6 +1,6 @@
 ---
 id: 87-alias-teacher-photo-privacy
-status: todo
+status: done
 type: afk
 depends_on: [46-teacher-setup-checklist]
 ---
@@ -16,3 +16,5 @@ PolityPedia is a Next.js web app in `web/`. Ticket 46 added a public `avatars` b
 
 ## Scope guard
 No migration unless needed (next free number after 0069). Never edit an existing migration. Never apply live.
+
+<!-- ralph 2026-11-18T09:18:22.544Z: committed + tests pass -->

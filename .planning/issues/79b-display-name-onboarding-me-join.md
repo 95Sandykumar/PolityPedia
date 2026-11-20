@@ -1,6 +1,6 @@
 ---
 id: 79b-display-name-onboarding-me-join
-status: todo
+status: blocked
 type: afk
 depends_on: [79a-display-name-schema]
 ---
@@ -27,3 +27,5 @@ Privacy: ask for nothing else (no phone, no email, no photo).
 
 ## Notes / scope guard
 No migration. No report changes (79c). Do not change `teachers_public`. No avatars.
+
+<!-- ralph 2026-11-18T10:49:32.580Z: hit the 60-turn cap before committing -- slice too big, split it -->

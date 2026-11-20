@@ -1,6 +1,6 @@
 ---
 id: 51a-batch-invites-schema-and-join
-status: todo
+status: blocked
 type: afk
 depends_on: [H6-teacher-v11-picks, 50b-mock-editor-duplicate-and-move]
 ---
@@ -24,3 +24,5 @@ PGlite: each refusal case (revoked, expired, used up, banned, over cap, rate lim
 
 ## Scope guard
 No UI in this slice. No `decide_join_request`, `remove_member`, `leave_batch` (51b). No chat (D4). Do not apply the migration live. Never edit an existing migration.
+
+<!-- ralph 2026-11-18T08:20:02.624Z: upstream 50a-mock-editor-reorder blocked -->

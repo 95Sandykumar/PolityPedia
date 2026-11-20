@@ -1,6 +1,6 @@
 ---
 id: 48a-news-schema-and-link-preview
-status: todo
+status: done
 type: afk
 depends_on: [H6-teacher-v11-picks, 47a-videos-schema-and-url-parser]
 ---
@@ -22,3 +22,5 @@ Fetcher: private IP, `http://`, redirect to 169.254.169.254, oversize body, time
 
 ## Scope guard
 No UI and no API route in this slice. No audio upload. Do not edit package.json. Do not apply the migration live. Never edit an existing migration.
+
+<!-- ralph 2026-11-18T09:52:49.538Z: committed + tests pass -->

@@ -1,6 +1,6 @@
 ---
 id: 89a-exam-and-attempts-route-reads
-status: todo
+status: done
 type: afk
 depends_on: [86-rest-readers-throw-on-http-error]
 ---
@@ -20,3 +20,5 @@ Sites in this slice:
 
 ## Scope guard
 No migration. No UI redesign. Do not touch the attempts or practice `student-page.ts` (89b).
+
+<!-- ralph 2026-11-18T09:31:14.929Z: committed + tests pass -->

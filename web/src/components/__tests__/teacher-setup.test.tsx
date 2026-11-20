@@ -2,6 +2,10 @@
  * Issue 46-teacher-setup-checklist: the /teacher/setup screen.
  * 5 steps, each skippable, progress "3 of 5", EN and HI. Fake fetch and a fake
  * cropper, so no network, no canvas, no key.
+ *
+ * 87-alias-teacher-photo-privacy: an alias teacher has 4 steps, with no Photo
+ * step and no file input, and a refusal from the route is shown in their own
+ * language.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -112,6 +116,26 @@ describe('TeacherSetup', () => {
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({ action: 'done' });
+  });
+
+  it('gives an alias teacher four steps and no photo input', () => {
+    setup({ ...EMPTY, identityMode: 'alias' });
+    expect(screen.getByText('0 of 4 done')).toBeTruthy();
+    expect(screen.queryByText('Photo')).toBeNull();
+    expect(screen.queryByLabelText('Choose photo')).toBeNull();
+    // It opens on the first step it does have.
+    expect(screen.getByLabelText('About you (English)')).toBeTruthy();
+  });
+
+  it('keeps the photo step when the mode could not be read, and shows the refusal', async () => {
+    const { fetchImpl } = setup({ ...EMPTY, identityMode: null });
+    fetchImpl.mockResolvedValueOnce(
+      json({ error: 'Your page shows your alias, so a photo cannot be saved.', code: 'alias' }, 403),
+    );
+    const file = new File([new Uint8Array(5)], 'me.png', { type: 'image/png' });
+    fireEvent.change(screen.getByLabelText('Choose photo'), { target: { files: [file] } });
+    expect((await screen.findByRole('alert')).textContent).toContain('Switch to your real name first');
+    expect(screen.getByText('0 of 5 done')).toBeTruthy();
   });
 
   it('shows Hindi labels in Hindi mode', () => {

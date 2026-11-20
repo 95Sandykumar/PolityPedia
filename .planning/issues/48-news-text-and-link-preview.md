@@ -1,6 +1,6 @@
 ---
 id: 48-news-text-and-link-preview
-status: split
+status: blocked
 type: afk
 depends_on: [H6-teacher-v11-picks, 47-videos-youtube-and-instagram]
 ---
@@ -26,3 +26,5 @@ Preview fetcher: private IP, `http://`, redirect to 169.254.169.254, oversize bo
 
 ## Scope guard
 No audio upload. No rich text editor dependency. Do not edit package.json. Do not apply the migration live.
+
+<!-- ralph 2026-11-18T08:06:12.247Z: upstream 47-videos-youtube-and-instagram blocked -->

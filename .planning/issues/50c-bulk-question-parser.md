@@ -1,6 +1,6 @@
 ---
 id: 50c-bulk-question-parser
-status: todo
+status: done
 type: afk
 depends_on: [49-subjects-and-topics]
 ---
@@ -25,3 +25,5 @@ Accept `a)`/`(a)`/`A.` option styles, Hindi text, options on separate lines or o
 
 ## Scope guard
 No UI, no API, no migration. No .docx import. Do not edit package.json.
+
+<!-- ralph 2026-11-18T08:36:47.572Z: committed + tests pass -->

@@ -1,6 +1,6 @@
 ---
 id: 53b-teacher-home-tiles
-status: todo
+status: blocked
 type: afk
 depends_on: [53a-teacher-stats-views]
 ---
@@ -19,3 +19,5 @@ Reader tests: zero followers, some followers with a change, no batches, batches 
 
 ## Scope guard
 No Insights tab (53c). No new migration. No chart library. Do not edit package.json.
+
+<!-- ralph 2026-11-18T09:45:09.858Z: hit the 60-turn cap before committing -- slice too big, split it -->

@@ -139,6 +139,26 @@ export const dictionary = {
     // Home: the free sample card (issue 68-free-test-card-and-mock-list-cleanup).
     'home.freeTest': 'Start your free test',
     'home.freeTestHint': 'A full sample test for your exam. No payment needed.',
+    // Home: the open-sitting card (issue 69-continue-card). The first card on
+    // Home when a sitting is still open, so a student never has to remember
+    // which teacher, which set and which test they left half done.
+    'continue.title': 'Continue',
+    'continue.resume': 'Resume',
+    'continue.submit': 'Submit your finished paper',
+    'continue.practice': 'Practice',
+    'continue.exam': 'Exam',
+    'continue.saved': 'Saved questions',
+    'continue.question': 'Question',
+    'continue.expired': 'Time is over',
+    // Home: the "Today" card (issue 75-today-card). The due questions of the
+    // spaced-repetition schedule (ticket 74), at most 10, with one tap into the
+    // saved practise sitting (ticket 73). {n} is replaced in EVERY language
+    // line, so `both` mode stays right.
+    'today.title': 'Today',
+    'today.due': '{n} questions due',
+    'today.start': 'Start',
+    'today.caughtUp': 'You are all caught up',
+    'today.mocks': 'Try a mock test',
     'portfolio.notFound': 'Teacher not found',
     // DESIGN.md section 8: one word per tile, under an icon.
     'tile.videos': 'Videos',
@@ -899,6 +919,16 @@ export const dictionary = {
     'sui.practiceMocks': 'Mock tests',
     'sui.practicePapers': 'Past papers',
     'sui.practiceSaved': 'Saved questions',
+    // "Your progress" in Me (issue 70b-progress-in-me). Numbers in Latin
+    // digits in both languages (DESIGN.md section 1).
+    'progress.title': 'Your progress',
+    'progress.tests': 'Tests taken',
+    'progress.accuracy': 'Accuracy',
+    'progress.streak': 'Day streak',
+    'progress.last14': 'Last 14 days',
+    'progress.dayLabel': '{count} answered on {day}',
+    'progress.empty': 'No practice yet.',
+    'progress.emptyHint': 'Answer a few questions and your progress shows up here.',
     'sui.meAccount': 'Account',
     'sui.meSignedInAs': 'Signed in as',
     'sui.meNoEmail': 'Student account',
@@ -919,7 +949,7 @@ export const dictionary = {
     'sui.stepOf': 'of',
     // Teacher setup checklist (issue 46-teacher-setup-checklist).
     'setup.title': 'Set up your teacher page',
-    'setup.subtitle': 'Five quick steps. Skip any and come back later.',
+    'setup.subtitle': 'A few quick steps. Skip any and come back later.',
     'setup.progress': '{done} of {total} done',
     'setup.step.photo': 'Photo',
     'setup.step.about': 'About you',
@@ -936,6 +966,9 @@ export const dictionary = {
     'setup.photo.tooBig': 'That photo is over 2 MB. Pick a smaller one.',
     'setup.photo.notImage': 'Pick a JPG, PNG or WebP image.',
     'setup.photo.failed': 'Could not save the photo. Try again.',
+    // 87-alias-teacher-photo-privacy: a photo sits in a public bucket, so only
+    // a real-name page may have one.
+    'setup.photo.aliasOnly': 'Your page shows your alias, so no photo is used. Switch to your real name first.',
     'setup.about.help': 'A few lines students read on your page. English, Hindi or both.',
     'setup.about.bioEn': 'About you (English)',
     'setup.about.bioHi': 'About you (Hindi)',
@@ -1078,6 +1111,19 @@ export const dictionary = {
     'home.followingNone': 'किसी शिक्षक को फ़ॉलो करें, वे यहाँ दिखेंगे',
     'home.freeTest': 'अपना मुफ़्त टेस्ट शुरू करें',
     'home.freeTestHint': 'आपकी परीक्षा का पूरा नमूना टेस्ट। पेमेंट की ज़रूरत नहीं।',
+    'continue.title': 'जारी रखें',
+    'continue.resume': 'फिर से शुरू करें',
+    'continue.submit': 'अपना पूरा पेपर जमा करें',
+    'continue.practice': 'अभ्यास',
+    'continue.exam': 'परीक्षा',
+    'continue.saved': 'सहेजे गए प्रश्न',
+    'continue.question': 'प्रश्न',
+    'continue.expired': 'समय पूरा हो गया',
+    'today.title': 'आज',
+    'today.due': '{n} प्रश्न दोहराने हैं',
+    'today.start': 'शुरू करें',
+    'today.caughtUp': 'आपका सारा दोहराना पूरा है',
+    'today.mocks': 'एक मॉक टेस्ट करें',
     'portfolio.notFound': 'शिक्षक नहीं मिला',
     'tile.videos': 'वीडियो',
     'tile.papers': 'पेपर',
@@ -1755,6 +1801,14 @@ export const dictionary = {
     'sui.practiceMocks': 'मॉक टेस्ट',
     'sui.practicePapers': 'पिछले पेपर',
     'sui.practiceSaved': 'सेव किए सवाल',
+    'progress.title': 'आपकी प्रगति',
+    'progress.tests': 'दिए गए टेस्ट',
+    'progress.accuracy': 'सटीकता',
+    'progress.streak': 'लगातार दिन',
+    'progress.last14': 'पिछले 14 दिन',
+    'progress.dayLabel': '{day} को {count} सवाल हल किए',
+    'progress.empty': 'अभी कोई अभ्यास नहीं।',
+    'progress.emptyHint': 'कुछ सवाल हल करें, आपकी प्रगति यहाँ दिखेगी।',
     'sui.meAccount': 'खाता',
     'sui.meSignedInAs': 'साइन इन है',
     'sui.meNoEmail': 'विद्यार्थी खाता',
@@ -1775,7 +1829,7 @@ export const dictionary = {
     'sui.stepOf': 'में से',
     // Teacher setup checklist (issue 46-teacher-setup-checklist).
     'setup.title': 'अपना टीचर पेज सेट करें',
-    'setup.subtitle': 'पाँच छोटे स्टेप। किसी को भी छोड़ें और बाद में लौटें।',
+    'setup.subtitle': 'कुछ छोटे स्टेप। किसी को भी छोड़ें और बाद में लौटें।',
     'setup.progress': '{total} में से {done} पूरे',
     'setup.step.photo': 'फोटो',
     'setup.step.about': 'आपके बारे में',
@@ -1792,6 +1846,7 @@ export const dictionary = {
     'setup.photo.tooBig': 'यह फोटो 2 MB से बड़ी है। छोटी फोटो चुनें।',
     'setup.photo.notImage': 'JPG, PNG या WebP फोटो चुनें।',
     'setup.photo.failed': 'फोटो सेव नहीं हो सकी। फिर कोशिश करें।',
+    'setup.photo.aliasOnly': 'आपका पेज आपका उपनाम दिखाता है, इसलिए फोटो काम नहीं आती। पहले असली नाम पर जाएँ।',
     'setup.about.help': 'कुछ पंक्तियाँ जो छात्र आपके पेज पर पढ़ेंगे। अंग्रेज़ी, हिंदी या दोनों।',
     'setup.about.bioEn': 'आपके बारे में (अंग्रेज़ी)',
     'setup.about.bioHi': 'आपके बारे में (हिंदी)',

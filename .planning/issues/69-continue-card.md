@@ -1,6 +1,6 @@
 ---
 id: 69-continue-card
-status: todo
+status: done
 type: afk
 depends_on: [56-result-page, 68-free-test-card-and-mock-list-cleanup]
 ---
@@ -27,3 +27,5 @@ Read only, own token, RLS decides rows. B3 prefetch wrapper.
 
 ## Notes / scope guard
 No streak or progress here (ticket 70).
+
+<!-- ralph 2026-11-18T08:57:12.060Z: committed + tests pass -->

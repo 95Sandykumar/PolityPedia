@@ -1,6 +1,6 @@
 ---
 id: 88a-test-marking-function-and-pages
-status: todo
+status: done
 type: afk
 depends_on: [49-subjects-and-topics]
 ---
@@ -16,3 +16,5 @@ PolityPedia is a Next.js web app in `web/`. Conventions: `web/CLAUDE.md`, `web/A
 
 ## Scope guard
 No migration. No change to `score_attempt`. No component or result-page changes (88b).
+
+<!-- ralph 2026-11-18T09:15:11.264Z: committed + tests pass -->

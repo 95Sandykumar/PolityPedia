@@ -107,7 +107,9 @@ create policy "audio_overwrite_claimant"
   );
 
 -- ---------------------------------------------------------------------------
--- avatars   (object path: <teacher uuid>/avatar.webp)   Issue 46-teacher-setup-checklist
+-- avatars   (object path: <teacher uuid>/<random uuid>.webp)
+--           Issue 46-teacher-setup-checklist, path fixed by
+--           87-alias-teacher-photo-privacy
 --
 -- The ONE public bucket. A teacher photo is meant to be seen, and the app only
 -- stores a path in teachers.photo_path, which teachers_public hands to a student
@@ -115,6 +117,18 @@ create policy "audio_overwrite_claimant"
 -- URL can read the file, so the file is a 256x256 webp and nothing else.
 -- 2 MB cap and an image-only allow-list are enforced by Storage itself.
 -- Write = owner only: the first folder of the path must be the callers uid.
+--
+-- THE FILE NAME IS RANDOM, NOT `avatar.webp` (87). teachers_public publishes
+-- user_id, so a fixed name made an ALIAS teacher's real face readable by anyone
+-- who built the URL. Two app-side rules go with this bucket:
+--   * POST /api/teacher/photo refuses an upload unless the caller's
+--     identity_mode is 'public' (src/lib/teacher-setup/photo-route.ts);
+--   * each upload gets a fresh uuid name and the previous object is deleted
+--     (src/lib/teacher-setup/supabase-photo-store.ts).
+-- A name is still inside the caller's own folder, so the policies below are
+-- unchanged. Files written under the old `<uid>/avatar.webp` name before this
+-- shipped stay readable until their row is replaced or cleared; the refusal
+-- path clears and deletes an alias teacher's one on their next attempt.
 -- NOT applied to any database by the ticket that added it.
 -- ---------------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

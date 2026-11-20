@@ -1,6 +1,6 @@
 ---
 id: 53c-batch-insights-tab
-status: todo
+status: blocked
 type: afk
 depends_on: [53a-teacher-stats-views, 52b-announcements-teacher-tab]
 ---
@@ -19,3 +19,5 @@ Reader tests with a fixture: average, top 10 order, spread buckets, weakest 5, n
 
 ## Scope guard
 No per-student timeline, CSV export, percentile prediction (Upcoming). No new migration. No chart library. Do not edit package.json.
+
+<!-- ralph 2026-11-18T08:20:02.629Z: upstream 50a-mock-editor-reorder blocked -->

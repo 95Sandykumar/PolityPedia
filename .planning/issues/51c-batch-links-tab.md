@@ -1,6 +1,6 @@
 ---
 id: 51c-batch-links-tab
-status: todo
+status: blocked
 type: afk
 depends_on: [51b-batch-requests-members-bans]
 ---
@@ -20,3 +20,5 @@ Route tests: owner creates, lists and revokes; non-owner refused; token is 16+ U
 
 ## Scope guard
 No Requests/Members/Settings tabs (51d), no student page (51e). No new migration. Do not edit package.json (no QR library).
+
+<!-- ralph 2026-11-18T08:20:02.632Z: upstream 50a-mock-editor-reorder blocked -->

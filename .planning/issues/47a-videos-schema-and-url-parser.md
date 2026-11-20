@@ -1,6 +1,6 @@
 ---
 id: 47a-videos-schema-and-url-parser
-status: todo
+status: done
 type: afk
 depends_on: [46-teacher-setup-checklist]
 ---
@@ -20,3 +20,5 @@ Parser: 15+ URL cases. PGlite: instagram row without url refused, youtube row wi
 
 ## Scope guard
 No UI, no API route in this slice. No YouTube Data API, no Instagram Graph API, no scraping. Do not apply the migration live. Never edit an existing migration.
+
+<!-- ralph 2026-11-18T08:23:31.713Z: committed + tests pass -->

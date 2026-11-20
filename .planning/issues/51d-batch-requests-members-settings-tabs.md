@@ -1,6 +1,6 @@
 ---
 id: 51d-batch-requests-members-settings-tabs
-status: todo
+status: blocked
 type: afk
 depends_on: [51c-batch-links-tab]
 ---
@@ -20,3 +20,5 @@ Route tests: approve, reject and approve-all call the 51b functions; non-owner r
 
 ## Scope guard
 No Links changes (51c), no student pages (51e). No chat (D4). No new migration unless a notification kind strictly needs one; then use the next free number after 0069 at build time (check `web/supabase/migrations`). Do not edit package.json.
+
+<!-- ralph 2026-11-18T08:20:02.633Z: upstream 50a-mock-editor-reorder blocked -->

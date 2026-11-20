@@ -2,9 +2,14 @@
  * The "next exam" card at the top of Home (student-ui pass, 2026-11-06).
  *
  * It answers "how long do I have?" before anything else. The nearest future
- * exam date across the teachers the student follows is picked on the server;
- * this card only draws it. Solid primary fill with white text (6.29:1, DESIGN.md
- * section 3), no gradient, no shadow.
+ * date among the followed teachers' dates FOR THE STUDENT'S OWN EXAMS is
+ * picked on the server (issue 71-exam-countdown-own-exam); this card only
+ * draws it, and draws nothing when there is no such date. Solid primary fill
+ * with white text (6.29:1, DESIGN.md section 3), no gradient, no shadow.
+ *
+ * The date is the TEACHER'S announced date, not an official one, so the
+ * teacher name sits on the same line as the date. Whose date it is matters as
+ * much as the number.
  *
  * A server component: no state, nothing ships to the browser.
  */

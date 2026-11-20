@@ -1,6 +1,6 @@
 ---
 id: 70a-progress-schema
-status: todo
+status: done
 type: afk
 depends_on: [69-continue-card]
 ---
@@ -25,3 +25,5 @@ B8: one query for the whole section. Check existing indexes on attempts and atte
 
 ## Notes / scope guard
 No service code, no UI (70b). No leaderboard, no goals, no topic split (ticket 77). Never edit an existing migration.
+
+<!-- ralph 2026-11-18T10:06:48.668Z: committed + tests pass -->

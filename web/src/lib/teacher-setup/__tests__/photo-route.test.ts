@@ -5,6 +5,10 @@
  * directly with a fake store, so no network and no real bucket. The bytes are
  * real WebP headers built by hand, because the handler reads them: the
  * browser's `type` is a claim, the header is the proof.
+ *
+ * 87-alias-teacher-photo-privacy added `readOwner` (identity gate + the object
+ * to replace) and made `remove` take the object to delete. The privacy rules
+ * themselves live in `alias-photo-privacy.test.ts`.
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthSession } from '@/lib/auth/types';
@@ -28,13 +32,17 @@ function webp(width: number, height: number, total = 400): Uint8Array {
   return b;
 }
 
+const STORED = 'https://x.supabase.co/storage/v1/object/public/avatars/u-1/7f3c.webp';
+
 function fakeStore(over: Partial<PhotoStore> = {}): PhotoStore & {
+  readOwner: ReturnType<typeof vi.fn>;
   upload: ReturnType<typeof vi.fn>;
   setPhotoUrl: ReturnType<typeof vi.fn>;
   remove: ReturnType<typeof vi.fn>;
 } {
   return {
-    upload: vi.fn(async () => 'https://x.supabase.co/storage/v1/object/public/avatars/u-1/avatar.webp'),
+    readOwner: vi.fn(async () => ({ identityMode: 'public', photoUrl: STORED })),
+    upload: vi.fn(async () => STORED),
     setPhotoUrl: vi.fn(async () => true),
     remove: vi.fn(async () => undefined),
     ...over,
@@ -51,7 +59,7 @@ describe('POST /api/teacher/photo', () => {
     expect(reply.body).toMatchObject({ ok: true });
     expect(store.upload).toHaveBeenCalledTimes(1);
     expect(store.setPhotoUrl).toHaveBeenCalledTimes(1);
-    expect(String(store.setPhotoUrl.mock.calls[0][0])).toMatch(/\/avatars\/u-1\/avatar\.webp/);
+    expect(String(store.setPhotoUrl.mock.calls[0][0])).toMatch(/\/avatars\/u-1\/[^/]+\.webp/);
   });
 
   it('refuses a photo over 2 MB and stores nothing', async () => {

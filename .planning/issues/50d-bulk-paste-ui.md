@@ -1,6 +1,6 @@
 ---
 id: 50d-bulk-paste-ui
-status: todo
+status: blocked
 type: afk
 depends_on: [50b-mock-editor-duplicate-and-move, 50c-bulk-question-parser]
 ---
@@ -20,3 +20,5 @@ Route test: valid rows saved unchecked and numbered after the existing ones; inv
 
 ## Scope guard
 No new parser rules (50c owns them). No .docx import, no question bank, no AI writer (Upcoming). No new migration. Do not edit package.json.
+
+<!-- ralph 2026-11-18T08:20:02.634Z: upstream 50a-mock-editor-reorder blocked -->

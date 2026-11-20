@@ -1,6 +1,6 @@
 ---
 id: 53-teacher-basic-analytics
-status: split
+status: blocked
 type: afk
 depends_on: [49-subjects-and-topics]
 ---
@@ -21,3 +21,5 @@ PGlite: a teacher cannot read another teacher's batch stats; topic accuracy math
 
 ## Scope guard
 No per-student timeline, CSV export, percentile prediction (Upcoming). Do not apply the migration live.
+
+<!-- ralph 2026-11-18T08:23:37.953Z: stuck: already split on unmerged ralph/night-2026-11-18-59536 -- merge it to advance the board -->

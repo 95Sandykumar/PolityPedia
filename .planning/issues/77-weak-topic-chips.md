@@ -1,6 +1,6 @@
 ---
 id: 77-weak-topic-chips
-status: todo
+status: blocked
 type: afk
 depends_on: [70b-progress-in-me, 76b-topic-filter-ui-and-start]
 ---
@@ -24,3 +24,5 @@ B8: one query. Read only until the student taps a chip.
 
 ## Notes / scope guard
 No teacher-side topic reports (teacher ticket 53 owns those).
+
+<!-- ralph 2026-11-18T10:21:57.222Z: upstream 76b-topic-filter-ui-and-start blocked -->

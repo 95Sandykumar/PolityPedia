@@ -65,6 +65,12 @@ const FILES = [
   'src/lib/saved-session/browser-session-client.ts',
   'src/lib/saved-session/session-route.ts',
   'src/lib/saved-session/student-page.ts',
+  // Ticket 89a. The practice START route. It read the answers of the sitting
+  // it had just opened inside `.catch(() => new Map())`, so a resumed sitting
+  // came back with every question blank and the first tap wrote those blanks
+  // over the stored ones. It now holds NO swallowed read: the throw falls into
+  // the route's own `try/catch`, which is 502 "start failed" with Retry.
+  'src/lib/attempts/attempts-route.ts',
 ] as const;
 
 /**
@@ -78,20 +84,20 @@ const ALLOWED: Record<string, { readonly count: number; readonly why: string }> 
   // (catalogue, marking, the heading) only change wording on a page that
   // renders either way.
   'src/lib/attempts/student-page.ts#readPracticeData': {
-    count: 2,
-    why: 'practice player: no sitting already has its own message, not an empty state (the ticket 59 open-sitting look-up is NOT swallowed: it sets readFailed)',
+    count: 1,
+    why: 'practice player (ticket 89b): only openOrStartForPaper is left, because its throw is also how Postgres refuses a sitting; the answer read now sets readFailed and withholds the sitting, and the ticket 59 open-sitting look-up was never swallowed either',
   },
   'src/lib/exam/student-page.ts#readExamIntro': {
     count: 3,
     why: 'ticket 59 start screen: the question read that fails is flagged as state error, never locked; the open-sitting look-up failure is state error too; the rest only change wording',
   },
   'src/lib/exam/student-page.ts#readExamLoad': {
-    count: 7,
-    why: 'exam player: the sitting fails hard, the four reads around it only change wording',
+    count: 6,
+    why: 'exam player (ticket 89a): the sitting LOOK-UP and the answer read both fail hard now; what is left is the four reads that only change wording, plus openOrStartExam, whose throw is also how Postgres refuses a locked or archived test',
   },
   'src/lib/practice/student-page.ts#readMockPracticeData': {
-    count: 4,
-    why: 'mock player: same shape as readExamLoad (the ticket 59 open-sitting look-up sets readFailed, never swallowed)',
+    count: 3,
+    why: 'mock player (ticket 89b): the answer read now sets readFailed and withholds the sitting; what is left is the exam catalogue and the set, which only change wording, plus openOrStartForTest, whose throw is also how Postgres refuses a locked or archived test',
   },
 
   // Not a list and not an empty state: the student's own language. A failed
@@ -153,6 +159,11 @@ const NEVER = [
   // exactly the line the 1116 review found here, so it is named out loud: a
   // non-ok status throws, and the page turns that into `failed` with Retry.
   'src/lib/saved-session/supabase-session-client.ts',
+  // Ticket 89a. The practice START route. Its one swallow sat on the answer
+  // read of a sitting it had just resumed, which is the worst place for one:
+  // the player writes a tap straight back, so a blank list does not just show
+  // wrong, it overwrites. 502 "start failed" with Retry instead.
+  'src/lib/attempts/attempts-route.ts',
 ] as const;
 
 /**

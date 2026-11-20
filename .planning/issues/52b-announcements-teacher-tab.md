@@ -1,6 +1,6 @@
 ---
 id: 52b-announcements-teacher-tab
-status: todo
+status: blocked
 type: afk
 depends_on: [52a-announcements-schema, 51d-batch-requests-members-settings-tabs]
 ---
@@ -18,3 +18,5 @@ Route tests: owner posts, edits, pins, deletes; second pin refused; archived bat
 
 ## Scope guard
 No student pages (52c), no attach-a-test (52d). No replies, reactions or student posts. No push notifications. No new migration. Do not edit package.json.
+
+<!-- ralph 2026-11-18T08:20:02.628Z: upstream 50a-mock-editor-reorder blocked -->

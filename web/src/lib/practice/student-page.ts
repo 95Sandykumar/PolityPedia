@@ -16,12 +16,17 @@
  * the filtering, so "one topic" is a SMALLER request and not the whole paper
  * thrown away in the browser.
  *
- * Four reads fail SOFT (a page that still renders). The ATTEMPT does not: with
- * no sitting there is nowhere to put an answer, and a player that silently
- * drops answers is worse than a page that says it is not ready. That is also
- * how a locked test ends up saying so: the insert is refused by Postgres, the
- * attempt is null, and the page shows the "not set up" line instead of a
- * player with nothing in it.
+ * Three reads fail SOFT (a page that still renders): the test row, the exam
+ * catalogue and the set. The ATTEMPT does not: with no sitting there is nowhere
+ * to put an answer, and a player that silently drops answers is worse than a
+ * page that says it is not ready. That is also how a locked test ends up saying
+ * so: the insert is refused by Postgres, the attempt is null, and the page
+ * shows the "not set up" line instead of a player with nothing in it.
+ *
+ * NOR DOES THE ANSWER READ (ticket 89b). A resumed sitting whose answers could
+ * not be read would open blank, and the first tap would write those blanks over
+ * what is stored, so a failure there reports `readFailed` and withholds the
+ * sitting instead.
  */
 import type { AuthSession } from '@/lib/auth/types';
 import { attemptsClient } from '@/lib/attempts/student-page';
@@ -35,7 +40,7 @@ import type { Question } from '@/lib/questions/types';
 import { readExamCatalogue } from '@/lib/teacher-exams/teacher-page';
 import {
   DEFAULT_MARKING,
-  markingOf,
+  markingOfTest,
   practiceHeading,
   type MockPracticeData,
 } from './types';
@@ -79,8 +84,8 @@ export interface MockPracticeOptions {
 }
 
 /**
- * The questions, the sitting, its answers so far, the exam's marking and the
- * line above the progress bar.
+ * The questions, the sitting, its answers so far, the TEST's marking (its own
+ * override, else the exam's) and the line above the progress bar.
  *
  * The sitting is RESUMED when one is open for the SAME test, mode and topic,
  * so re-opening the player does not lose what the student already answered and
@@ -128,7 +133,11 @@ export async function readMockPracticeData(
   ]);
 
   const exam = set ? exams.find((one) => one.id === set.examId) : undefined;
-  const marking = markingOf(exam ?? null);
+  // THE TEST's marking, not the exam's (issue 88): a +1 / 0 topic test inside a
+  // +4 / -1 exam must say "+1 per right", because that is what `score_attempt`
+  // stores. `markingOfTest` falls back to the exam for every half the teacher
+  // left null, so a test with no override is unchanged.
+  const marking = markingOfTest(test, exam ?? null);
   const heading = practiceHeading(test, exam ?? null, langMode);
 
   // No sitting is even attempted while the exam is open: Postgres would
@@ -153,6 +162,10 @@ export async function readMockPracticeData(
     return { questions, attempt: open, answers: [], marking, heading, examOpen: false, archived, readFailed };
   }
 
+  // STILL SWALLOWED, on purpose. `openOrStartForTest` throws when Postgres
+  // refuses the INSERT, which is how a LOCKED test (`attempts_mock_needs_access`)
+  // and an ARCHIVED one (`attempts_no_new_on_archived`) say no, so the throw has
+  // to become the "not set up" payload below.
   const attempt = await (
     client.openOrStartForTest?.({ testId, mode, topicId }) ?? Promise.resolve(null)
   ).catch(() => null);
@@ -160,13 +173,33 @@ export async function readMockPracticeData(
     return { questions, attempt: null, answers: [], marking, heading, examOpen: false };
   }
 
-  const answers = await client.listAnswers(attempt.id).catch(() => new Map());
-  return {
-    questions,
-    attempt,
-    answers: [...answers.entries()],
-    marking,
-    heading,
-    examOpen: false,
-  };
+  // NOT SOFT (ticket 89b). Same line, same reason as `readPracticeData`: a
+  // RESUMED sitting whose answers could not be read opens with every question
+  // blank, and the player writes a tap straight back, so the blanks land on top
+  // of what is stored. The sitting is withheld WITH the flag, which is the pair
+  // the play page draws as "Could not start" with Retry. `archived` is left
+  // unset here on purpose: the page checks it FIRST, so setting it would draw
+  // "This test is archived" over a 500. A sitting with nothing answered yet is
+  // a 200 with an empty list and still reads as empty.
+  try {
+    const answers = await client.listAnswers(attempt.id);
+    return {
+      questions,
+      attempt,
+      answers: [...answers.entries()],
+      marking,
+      heading,
+      examOpen: false,
+    };
+  } catch {
+    return {
+      questions,
+      attempt: null,
+      answers: [],
+      marking,
+      heading,
+      examOpen: false,
+      readFailed: true,
+    };
+  }
 }

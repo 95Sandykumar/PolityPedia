@@ -1,6 +1,6 @@
 ---
 id: 51e-student-join-by-token
-status: todo
+status: blocked
 type: afk
 depends_on: [51b-batch-requests-members-bans]
 ---
@@ -20,3 +20,5 @@ Route/page tests: each refusal maps to its message; open link joins; approval li
 
 ## Scope guard
 No teacher UI (51c, 51d). No new migration. No chat (D4).
+
+<!-- ralph 2026-11-18T08:20:02.632Z: upstream 50a-mock-editor-reorder blocked -->

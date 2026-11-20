@@ -1,6 +1,6 @@
 ---
 id: 52d-announcement-attach-mock-test
-status: todo
+status: blocked
 type: afk
 depends_on: [52b-announcements-teacher-tab, 52c-announcements-student-side]
 ---
@@ -18,3 +18,5 @@ Route test: a test outside the batch's sets is refused; detaching works. Compone
 
 ## Scope guard
 No new migration. No change to set access rules. Do not edit package.json.
+
+<!-- ralph 2026-11-18T08:20:02.628Z: upstream 50a-mock-editor-reorder blocked -->

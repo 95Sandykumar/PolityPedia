@@ -15,6 +15,7 @@
  * Security: tokens are secrets. No console call here.
  */
 import type { AuthSession } from '@/lib/auth/types';
+import { isIdentityMode } from '@/lib/teachers/types';
 import { readSupabaseEnv } from '@/lib/auth/env';
 import { selectList } from '@/lib/schema/required-columns';
 import { readMyBatches } from '@/lib/batches/teacher-page';
@@ -74,6 +75,9 @@ export function parseSetupFacts(row: unknown, examCount: number, batchCount: num
     instagramHandle: text(r.instagram_handle),
     batchCount,
     setupDoneAt: text(r.setup_done_at),
+    // 87-alias-teacher-photo-privacy: the photo step is for a real-name page
+    // only. An unreadable value stays null, which hides nothing.
+    identityMode: isIdentityMode(r.identity_mode) ? r.identity_mode : null,
   };
 }
 

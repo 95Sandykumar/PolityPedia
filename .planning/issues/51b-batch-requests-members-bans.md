@@ -1,6 +1,6 @@
 ---
 id: 51b-batch-requests-members-bans
-status: todo
+status: blocked
 type: afk
 depends_on: [51a-batch-invites-schema-and-join]
 ---
@@ -21,3 +21,5 @@ PGlite: approval flow grants set access only after approve; non-owner refused on
 
 ## Scope guard
 No UI in this slice. Helper/co-teacher role is Upcoming. Do not apply the migration live. Never edit an existing migration (51a's included).
+
+<!-- ralph 2026-11-18T08:20:02.625Z: upstream 50a-mock-editor-reorder blocked -->

@@ -1,6 +1,6 @@
 ---
 id: 52a-announcements-schema
-status: todo
+status: blocked
 type: afk
 depends_on: [51b-batch-requests-members-bans]
 ---
@@ -21,3 +21,5 @@ PGlite: non-member cannot read, member cannot write, other teacher cannot write,
 
 ## Scope guard
 No UI, no API in this slice. No replies, reactions or student posts. No push notifications. Do not apply the migration live. Never edit an existing migration.
+
+<!-- ralph 2026-11-18T08:20:02.626Z: upstream 50a-mock-editor-reorder blocked -->

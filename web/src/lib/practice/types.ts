@@ -77,16 +77,67 @@ export function markingOf(exam: ExamMarking | null | undefined): Marking {
   const rawWrong = exam?.marksWrong;
 
   const marksCorrect =
-    typeof rawCorrect === 'number' && Number.isFinite(rawCorrect) && rawCorrect > 0
-      ? rawCorrect
-      : DEFAULT_MARKING.marksCorrect;
+    isMarks(rawCorrect) && rawCorrect > 0 ? rawCorrect : DEFAULT_MARKING.marksCorrect;
 
-  const marksWrong =
-    typeof rawWrong === 'number' && Number.isFinite(rawWrong) && rawWrong < 0
-      ? rawWrong
-      : DEFAULT_MARKING.marksWrong;
+  const marksWrong = isMarks(rawWrong) && rawWrong < 0 ? rawWrong : DEFAULT_MARKING.marksWrong;
 
   return { marksCorrect, marksWrong };
+}
+
+/** A real number, so NaN or Infinity counts as "not set" on either side. */
+function isMarks(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/**
+ * Just the two columns of ONE test (0068), so a caller does not have to build
+ * a whole `MockTest`. `null` on either half means "use the exam's".
+ */
+export interface TestMarking {
+  marksCorrect?: number | null;
+  marksWrong?: number | null;
+}
+
+/**
+ * ONE TEST's marking: its own numbers when the teacher set them, else the
+ * exam's (issue 49, migration 0068; issue 88).
+ *
+ * A 10-minute topic test can be +1 / 0 inside a +4 / -1 exam, so a screen must
+ * not promise the exam's scheme. Every half falls back ON ITS OWN: a null
+ * `marks_wrong` beside a set `marks_correct` keeps the exam's penalty.
+ *
+ * This is the SAME decision `score_attempt` makes in 0068, deliberately, so
+ * the score a student is SHOWN cannot differ from the one that is STORED:
+ *
+ *  * a right override of zero or less     -> one mark (a zero scheme scores nothing),
+ *  * a wrong override above zero          -> no penalty (never PAY for a wrong answer),
+ *  * a wrong override of exactly 0        -> no negative marking in THIS test, which
+ *                                            is a real choice and not "missing",
+ *  * anything that is not a finite number -> missing, so the exam stands.
+ *
+ * `__tests__/test-marking.test.ts` reads 0068 and goes red if either side is
+ * reworded, so the client and the server cannot drift apart unnoticed.
+ */
+export function markingOfTest(
+  test: TestMarking | null | undefined,
+  exam: ExamMarking | null | undefined,
+): Marking {
+  const base = markingOf(exam);
+  const rawCorrect = test?.marksCorrect;
+  const rawWrong = test?.marksWrong;
+
+  return {
+    marksCorrect: isMarks(rawCorrect)
+      ? rawCorrect > 0
+        ? rawCorrect
+        : DEFAULT_MARKING.marksCorrect
+      : base.marksCorrect,
+    marksWrong: isMarks(rawWrong)
+      ? rawWrong < 0
+        ? rawWrong
+        : DEFAULT_MARKING.marksWrong
+      : base.marksWrong,
+  };
 }
 
 /**

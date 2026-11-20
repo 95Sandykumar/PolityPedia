@@ -1,6 +1,6 @@
 ---
 id: 48c-news-student-page
-status: todo
+status: blocked
 type: afk
 depends_on: [48b-news-composer-and-api]
 ---
@@ -20,3 +20,5 @@ Reader test: pinned before newer unpinned; exam filter; no network call happens 
 
 ## Scope guard
 Read only: students never trigger a fetch. No new migration. Do not edit package.json.
+
+<!-- ralph 2026-11-18T10:42:13.794Z: upstream 48b-news-composer-and-api blocked -->

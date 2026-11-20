@@ -1,6 +1,6 @@
 ---
 id: 88b-test-marking-on-screens
-status: todo
+status: blocked
 type: afk
 depends_on: [88a-test-marking-function-and-pages]
 ---
@@ -15,3 +15,5 @@ PolityPedia is a Next.js web app in `web/`. Conventions: `web/CLAUDE.md`, `web/A
 
 ## Scope guard
 No migration. No change to `score_attempt`. No change to the 88a function's rules. No UI redesign.
+
+<!-- ralph 2026-11-18T10:25:12.223Z: hit the 60-turn cap before committing -- slice too big, split it -->
