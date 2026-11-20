@@ -27,3 +27,5 @@ Privacy: ask for nothing else (no phone, no email, no photo). The name is never 
 No UI, no service code (79b, 79c). Do not change `teachers_public`. No avatars. Never edit an existing migration.
 
 <!-- ralph 2026-11-18T09:58:16.528Z: committed + tests pass -->
+
+<!-- 2026-11-19 review: migration renamed 0072 -> 0074_student_display_name.sql (clash with 0072_news_v2). -->

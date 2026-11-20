@@ -1,8 +1,11 @@
--- 0072_student_display_name.sql  (issue 79a-display-name-schema, slice 1 of 3 of ticket 79)
+-- 0074_student_display_name.sql  (issue 79a-display-name-schema, slice 1 of 3 of ticket 79)
 --
 -- (The plan for ticket 79 calls this file 0079_student_display_name. The
--- numbers up to 0071 were taken by other tickets before this one was built, so
--- it ships as 0072, the next free number. Nothing else about the plan moved.)
+-- numbers up to 0073 were taken by other tickets before this one was built, so
+-- it ships as 0074, the next free number. It was first built as 0072, which
+-- clashed with 0072_news_v2; the review of 2026-11-19 caught that and it moved
+-- to 0074. It depends only on batches, batch_members and profiles, so running
+-- after 0073 is safe. Nothing else about the plan moved.)
 --
 -- ROLLBACK NOTE (read this first). Nothing here is applied to the live
 -- database by this ticket. To undo, in this order:
