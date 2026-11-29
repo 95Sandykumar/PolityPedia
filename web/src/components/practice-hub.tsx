@@ -10,6 +10,8 @@
  * A server component: no state, nothing ships to the browser.
  */
 import { Bookmark, ChevronRight, FileText, ListChecks } from 'lucide-react';
+import { SubjectPractice } from '@/components/subject-practice';
+import type { SubjectPracticeTopic } from '@/lib/practice/subject-practice';
 import Link from 'next/link';
 import { ReadError } from '@/components/read-error';
 import { TeacherAvatar } from '@/components/teacher-avatar';
@@ -26,11 +28,17 @@ export function PracticeHub({
   mode = DEFAULT_MODE,
   configured = true,
   failed = false,
+  topics = [],
+  topicsFailed = false,
 }: {
   teachers: readonly PublicTeacher[];
   mode?: LangMode;
   /** False when the Supabase env vars are missing, or nobody is signed in. */
   configured?: boolean;
+  /** Topics the student can open from "Practice this subject". */
+  topics?: readonly SubjectPracticeTopic[];
+  /** True when that read failed. The teacher cards stay. */
+  topicsFailed?: boolean;
   /**
    * True when the followed-teachers read FAILED rather than came back empty
    * (issue 54c-read-errors-saved-practice-media). It wins over `teachers`: a
@@ -51,60 +59,65 @@ export function PracticeHub({
         // BEFORE the empty state, never after: a broken read must not say
         // "You follow nobody yet".
         <ReadError mode={mode} />
-      ) : teachers.length === 0 ? (
-        <EmptyState
-          Icon={ListChecks}
-          text={plain('sui.practiceNone', mode)}
-          action={{ href: '/teachers', label: plain('sui.findTeachers', mode) }}
-        />
       ) : (
         <>
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {teachers.map((teacher) => (
-              <li key={teacher.userId} className={`${CARD} flex flex-col gap-3 p-3`}>
-                <div className="flex items-center gap-3">
-                  <TeacherAvatar
-                    displayName={teacher.displayName}
-                    avatarPath={teacher.avatarPath}
-                    size={48}
-                    decorative
-                  />
-                  <Link
-                    href={teacherPath(teacher.userId)}
-                    prefetch={false}
-                    className="min-w-0 grow text-base leading-6 font-bold"
-                  >
-                    {teacher.displayName}
-                  </Link>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Link href={tilePath(teacher.userId, 'mocks')} prefetch={false} className={BUTTON}>
-                    <ListChecks aria-hidden="true" className="size-5" strokeWidth={2} />
-                    {plain('sui.practiceMocks', mode)}
-                  </Link>
-                  <Link href={tilePath(teacher.userId, 'papers')} prefetch={false} className={BUTTON}>
-                    <FileText aria-hidden="true" className="size-5" strokeWidth={2} />
-                    {plain('sui.practicePapers', mode)}
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {topicsFailed ? <ReadError mode={mode} /> : <SubjectPractice topics={topics} mode={mode} />}
+          {teachers.length === 0 ? (
+            <EmptyState
+              Icon={ListChecks}
+              text={plain('sui.practiceNone', mode)}
+              action={{ href: '/teachers', label: plain('sui.findTeachers', mode) }}
+            />
+          ) : (
+            <>
+              <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {teachers.map((teacher) => (
+                  <li key={teacher.userId} className={`${CARD} flex flex-col gap-3 p-3`}>
+                    <div className="flex items-center gap-3">
+                      <TeacherAvatar
+                        displayName={teacher.displayName}
+                        avatarPath={teacher.avatarPath}
+                        size={48}
+                        decorative
+                      />
+                      <Link
+                        href={teacherPath(teacher.userId)}
+                        prefetch={false}
+                        className="min-w-0 grow text-base leading-6 font-bold"
+                      >
+                        {teacher.displayName}
+                      </Link>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Link href={tilePath(teacher.userId, 'mocks')} prefetch={false} className={BUTTON}>
+                        <ListChecks aria-hidden="true" className="size-5" strokeWidth={2} />
+                        {plain('sui.practiceMocks', mode)}
+                      </Link>
+                      <Link href={tilePath(teacher.userId, 'papers')} prefetch={false} className={BUTTON}>
+                        <FileText aria-hidden="true" className="size-5" strokeWidth={2} />
+                        {plain('sui.practicePapers', mode)}
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
 
-          <div className="flex flex-col gap-3">
-            <SectionTitle Icon={Bookmark} titleKey="sui.practiceSaved" mode={mode} />
-            <Link
-              href="/saved"
-              prefetch={false}
-              className={`${CARD} flex min-h-14 items-center gap-3 p-3 transition-colors duration-100`}
-            >
-              <IconChip Icon={Bookmark} />
-              <span className="grow text-base leading-6 font-medium">
-                {plain('saved.wrong', mode)} / {plain('saved.marked', mode)}
-              </span>
-              <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
-            </Link>
-          </div>
+              <div className="flex flex-col gap-3">
+                <SectionTitle Icon={Bookmark} titleKey="sui.practiceSaved" mode={mode} />
+                <Link
+                  href="/saved"
+                  prefetch={false}
+                  className={`${CARD} flex min-h-14 items-center gap-3 p-3 transition-colors duration-100`}
+                >
+                  <IconChip Icon={Bookmark} />
+                  <span className="grow text-base leading-6 font-medium">
+                    {plain('saved.wrong', mode)} / {plain('saved.marked', mode)}
+                  </span>
+                  <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
+                </Link>
+              </div>
+            </>
+          )}
         </>
       )}
     </section>

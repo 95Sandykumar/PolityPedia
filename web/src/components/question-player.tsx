@@ -98,6 +98,8 @@ export function QuestionPlayer({
   onRight,
   readResult,
   nextHref = null,
+  nextLabel = null,
+  topicName = null,
   reviewHref = null,
   revisionClient,
   revisionLive,
@@ -153,6 +155,10 @@ export function QuestionPlayer({
   readResult?: BrowserResultReader;
   /** Where the result page's "Next test" goes. Null draws no link. */
   nextHref?: string | null;
+  /** Replaces the "Next test" label. Null keeps the default. */
+  nextLabel?: string | null;
+  /** Shown on the result only. Null hides the topic line. */
+  topicName?: string | null;
   /**
    * Where the result page's "Review mistakes" goes: the READ ONLY review
    * route of this paper or test (ticket 57b). Passed straight through, like
@@ -405,6 +411,8 @@ export function QuestionPlayer({
           // F-E6: the paper is out of MARKS, not questions.
           outOf={totalMarks(total, marking)}
           nextHref={nextHref}
+          nextLabel={nextLabel}
+          topicName={topicName}
           reviewHref={reviewHref}
         />
       ) : null}
