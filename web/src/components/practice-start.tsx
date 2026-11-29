@@ -32,6 +32,8 @@ export function PracticeStart({
   marking,
   start,
   nextHref = null,
+  nextLabel = null,
+  topicName = null,
   reviewHref = null,
 }: {
   questions: readonly Question[];
@@ -45,6 +47,8 @@ export function PracticeStart({
   /** Injected by tests. The page leaves it out and gets the real POST. */
   start?: () => Promise<{ attempt: Attempt; answers: [string, AttemptAnswer][] }>;
   nextHref?: string | null;
+  nextLabel?: string | null;
+  topicName?: string | null;
   reviewHref?: string | null;
 }) {
   const [began, setBegan] = useState<{
@@ -81,6 +85,8 @@ export function PracticeStart({
         marking={marking}
         startedAnswers={began.answers}
         nextHref={nextHref}
+        nextLabel={nextLabel}
+        topicName={topicName}
         reviewHref={reviewHref}
       />
     );

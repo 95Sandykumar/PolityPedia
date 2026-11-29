@@ -36,6 +36,8 @@ export function PracticePlayer({
   marking,
   startedAnswers,
   nextHref = null,
+  nextLabel = null,
+  topicName = null,
   reviewHref = null,
   scheduleReviews = false,
 }: {
@@ -52,6 +54,8 @@ export function PracticePlayer({
   startedAnswers?: readonly (readonly [string, AttemptAnswer])[];
   /** Where the result page's "Next test" goes (ticket 56b). */
   nextHref?: string | null;
+  nextLabel?: string | null;
+  topicName?: string | null;
   /** Where the result page's "Review mistakes" goes (ticket 57b). */
   reviewHref?: string | null;
   /**
@@ -100,6 +104,8 @@ export function PracticePlayer({
       startedAnswers={answers}
       readResult={readResult}
       nextHref={nextHref}
+      nextLabel={nextLabel}
+      topicName={topicName}
       reviewHref={reviewHref}
       onTag={(questionId: string, tag: SavedTag, saved: boolean) => {
         // Never awaited and never thrown: the Saved list is a side effect of

@@ -10,6 +10,8 @@
  */
 import { PracticeHub } from '@/components/practice-hub';
 import { readFollowedTeachersResult, readStudentContext } from '@/lib/follows/student-page';
+import { readSubjectPractice } from '@/lib/practice/subject-practice-read';
+import type { SubjectPracticeTopic } from '@/lib/practice/subject-practice';
 
 export default async function PracticePage() {
   const { session, configured, mode } = await readStudentContext();
@@ -19,12 +21,24 @@ export default async function PracticePage() {
     ? await readFollowedTeachersResult(session)
     : ({ ok: true, data: [] } as const);
 
+  let topics: SubjectPracticeTopic[] = [];
+  let topicsFailed = false;
+  if (configured && session) {
+    try {
+      topics = await readSubjectPractice(session);
+    } catch {
+      topicsFailed = true;
+    }
+  }
+
   return (
     <PracticeHub
       teachers={read.ok ? read.data : []}
       failed={!read.ok}
       mode={mode}
       configured={configured}
+      topics={topics}
+      topicsFailed={topicsFailed}
     />
   );
 }

@@ -136,6 +136,8 @@ export function AttemptResultPanel({
   mode = DEFAULT_MODE,
   outOf,
   nextHref = null,
+  nextLabel = null,
+  topicName = null,
   reviewHref = null,
 }: {
   /** Exactly what `readAttemptResult()` returned. Nothing is recomputed here. */
@@ -149,6 +151,10 @@ export function AttemptResultPanel({
   outOf?: number;
   /** Where "Next test" goes. Null when the page above has nowhere to send them. */
   nextHref?: string | null;
+  /** Replaces "Next test" when the sitting is one topic of a subject. */
+  nextLabel?: string | null;
+  /** Named only on the result, so the question stem never announces the topic. */
+  topicName?: string | null;
   /**
    * Where "Review mistakes" goes: the REVIEW route of this paper or test
    * (ticket 57b), which is read only and creates no sitting. Null draws no
@@ -280,6 +286,12 @@ export function AttemptResultPanel({
         </SectionLink>
       ) : null}
 
+      {topicName ? (
+        <p data-testid="attempt-result-topic" className="text-base leading-6 font-medium">
+          {plain('result.thisTopic', mode).replace(/\{name\}/g, topicName)}
+        </p>
+      ) : null}
+
       {nextHref ? (
         <Link
           data-testid="attempt-result-next"
@@ -288,7 +300,7 @@ export function AttemptResultPanel({
           prefetch={false}
           className="inline-flex min-h-12 items-center justify-center rounded-[10px] bg-primary px-5 text-base font-medium text-primary-foreground transition-colors duration-100"
         >
-          {plain('result.next', mode)}
+          {nextLabel ?? plain('result.next', mode)}
         </Link>
       ) : null}
     </div>

@@ -39,6 +39,10 @@ import { readExamIntro } from '@/lib/exam/student-page';
 import { readStudentContext } from '@/lib/follows/student-page';
 import { readMockPracticeData } from '@/lib/practice/student-page';
 import { readRequestedMode, readTopicFilter } from '@/lib/practice/types';
+import { nextSubjectTopic } from '@/lib/practice/subject-practice';
+import { readSubjectPractice } from '@/lib/practice/subject-practice-read';
+import { isSyllabusPractice, subjectPracticePath } from '@/lib/practice/subject-practice-path';
+import { nameOf } from '@/lib/taxonomy/types';
 import { plain, type MessageKey } from '@/lib/i18n';
 
 export default async function MockPlayerPage({
@@ -68,7 +72,36 @@ export default async function MockPlayerPage({
       : Promise.resolve(null),
   ]);
 
-  const nextHref = `/t/${teacherId}/mocks`;
+  let nextHref = `/t/${teacherId}/mocks`;
+  let nextLabel: string | null = null;
+  let topicName: string | null = null;
+  if (attemptMode === 'practice' && topicId && isSyllabusPractice(query.syllabus) && session) {
+    try {
+      const catalog = await readSubjectPractice(session);
+      const current = catalog.find((one) => one.topicId === topicId) ?? null;
+      if (current) {
+        topicName = nameOf(
+          { nameEn: current.topicNameEn, nameHi: current.topicNameHi },
+          mode,
+        );
+        const following = nextSubjectTopic(
+          catalog.filter((one) => one.subjectId === current.subjectId),
+          topicId,
+        );
+        if (following) {
+          nextHref = subjectPracticePath(following);
+          nextLabel = plain('result.nextTopic', mode).replace(
+            /\{name\}/g,
+            nameOf({ nameEn: following.topicNameEn, nameHi: following.topicNameHi }, mode),
+          );
+        } else {
+          nextHref = '/practice';
+        }
+      }
+    } catch {
+      // The sitting still starts. The end screen keeps "Next test".
+    }
+  }
   const reviewHref = `/t/${teacherId}/mocks/${testId}/review`;
 
   /** One line, one icon: the page's only message when there is nothing to start. */
@@ -130,6 +163,8 @@ export default async function MockPlayerPage({
         examName={practice.heading}
         marking={practice.marking}
         nextHref={nextHref}
+        nextLabel={nextLabel}
+        topicName={topicName}
         reviewHref={reviewHref}
       />
     );
